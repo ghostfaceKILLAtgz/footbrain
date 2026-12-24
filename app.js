@@ -1,0 +1,504 @@
+'use strict';
+const $ = i => document.getElementById(i), LL = ['n', 'c'];
+const z = v => isFinite(v) ? v.toFixed(1).replace('.', ',') : '–', nd = v => v === null ? 'n.d.' : v;
+const foto = new URLSearchParams(location.search).get('foto');
+async function api(u, corpo, metodo) {
+  let r;
+  try { r = await fetch(u, corpo === undefined && !metodo ? {} : {method: metodo || 'POST', body: JSON.stringify(corpo ?? {})}) }
+  catch { throw Error('Il programma si è chiuso. Riaprilo con un doppio clic.') }
+  const t = await r.text(), d = t ? JSON.parse(t) : {};
+  if (!r.ok) throw Error(d.errore || 'Qualcosa non ha funzionato. Riprova.');
+  return d;
+}
+let tt;
+const dico = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 4500) };
+const errore = t => { $('err').textContent = t || ''; $('err').hidden = !t };
+const giorno = c => { const [d, h] = c.split(' '); return d.split('-').reverse().slice(0, 2).join('/') + ' alle ' + h };
+const GG = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'], MM = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+
+// ---- disegni ----
+let nc = 0;
+const cr = c => {
+  const i = 'c' + nc++, p = 'M1 1H15V9Q15 14 8 17Q1 14 1 9Z';
+  return `<svg width="18" height="20" viewBox="0 0 16 18" aria-hidden="true" style="flex:none"><clipPath id="${i}"><path d="${p}"/></clipPath><g clip-path="url(#${i})"><path d="M0 0H16V18H0Z" fill="${c.a}"/><path d="${['M8 0H16V18H8Z', 'M4 0H6.7V18H4ZM9.3 0H12V18H9.3Z', 'M0 6H16V10H0Z'][c.v]}" fill="${c.b}"/></g><path d="${p}" fill="none" stroke="#66675F"/></svg>`;
+};
+const sq = (t, c) => `<span class="sq">${cr(c)}${t}</span>`;
+const cart = (g, r) => g === null ? 'n.d.' : '<span class="k kg"></span>'.repeat(g) + '<span class="k kr"></span>'.repeat(r) || '0';
+
+// ---- partite in programma ----
+let cal = null, lega = (() => { try { return localStorage.lega } catch {} })() || 'serie-a', inCorso = false;
+const turno = t => t.replace(/^Giornata (\d+)$/, '$1ª giornata');
+const quando = d => { const [a, h] = d.split(' '), [y, m, g] = a.split('-').map(Number); return `${GG[new Date(y, m - 1, g).getDay()]} ${g}/${m}<br>${h}` };
+const carta = p => `<button class="gara${p.analisi ? ' pronta' : ''}" data-g="${p.id}" data-n="${p.analisi || ''}"${p.analisi ? '' : ' disabled'}><span class="sq">${cr(p.casa_colori)}${p.casa}</span><time>${quando(p.data)}${p.recupero ? '<br>recupero' : ''}${p.analisi ? '' : '<br>in arrivo'}${p.analisi ? `<em>pronta</em>` : ''}</time><span class="sq">${p.trasferta}${cr(p.trasferta_colori)}</span></button>`;
+async function programma(ora) {
+  cal = await api('/api/calendario' + (ora ? '?ora=1' : ''));
+  disegnaProgramma();
+  if (cal.aggiorno) setTimeout(() => programma().catch(() => {}), 1200);
+}
+function disegnaProgramma() {
+  const l = cal.leghe.find(x => x.chiave === lega) || cal.leghe[0];
+  $('leghe').innerHTML = cal.leghe.map(x => `<button data-lega="${x.chiave}" aria-pressed="${x === l}">${x.nome}</button>`).join('');
+  $('gare').innerHTML = l.giornate.map((g, i) => `<div class="testa"><h2>${l.nome}${g.nome ? ', ' + turno(g.nome) : ''}${g.iniziata ? ': gare ancora da giocare' : ''}</h2>${i ? '' : '<span class="tenue">Ora italiana</span>'}</div><div class="gare">${g.partite.map(carta).join('')}</div>`).join('');
+  $('lista').innerHTML = cal.leghe.flatMap(x => x.giornate.flatMap(g => g.partite)).map(p => `<option>${p.casa} - ${p.trasferta}</option>`).join('');
+  $('cal-st').innerHTML = cal.aggiorno ? (l.letta ? 'Controllo se il programma è cambiato…' : 'Leggo il programma dei campionati…')
+    : (cal.errore ? cal.errore + ' ' : '') + (l.letta ? `${l.giornate.length ? '' : 'Diretta.it non mostra altre gare in programma. '}Programma letto il ${giorno(l.letta)}. ` : '') + '<button id="cal-ora">Aggiorna</button>';
+}
+
+// ---- lettura ----
+function occupata(si) { inCorso = si; $('lettura').hidden = !si; $('vai').disabled = si; $('gare').inert = si }
+async function avvia(q) {
+  if (inCorso) return dico('C\'è già una lettura in corso.');
+  errore();
+  try {
+    await api('/api/analizza', q);
+    $('l-t').textContent = 'Fischio d\'inizio…'; corri(0); $('annulla').disabled = false;
+    occupata(true); vai('inizio'); segui();
+  } catch (x) { vai('inizio'); errore(x.message) }
+}
+// quota va da 0 a 1: il giocatore parte da sinistra e a 1 segna.
+// Le partite arrivano a scatti: lui avanza a ogni fotogramma verso la quota letta, e poco oltre, cosi' non si ferma mai.
+let meta = 0, posto = 0, passo = 0, orologio = 0, strappo;
+function corri(quota) {
+  const c = $('corsa');
+  meta = quota;
+  if (quota === 0) { posto = 0; passo = .04; c.classList.remove('gol'); cancelAnimationFrame(orologio); clearTimeout(strappo); avanza(performance.now()); accelera(true) }
+  if (quota === 1) { cancelAnimationFrame(orologio); clearTimeout(strappo); c.classList.remove('via'); c.style.setProperty('--q', posto); c.classList.add('gol') }
+}
+function avanza(prima) {
+  orologio = requestAnimationFrame(ora => {
+    if ($('lettura').hidden) return;
+    const dt = Math.min(.1, Math.max(0, ora - prima) / 1000);
+    const voluto = Math.max(meta < .06 && posto < .15 ? .025 : .008, (meta + .05 - posto) * .7);
+    passo += (voluto - passo) * Math.min(1, dt * 1.6);
+    posto = Math.min(.97, posto + passo * dt);
+    $('corsa').style.setProperty('--p', posto);
+    avanza(ora);
+  });
+}
+function accelera(via) {
+  $('corsa').classList.toggle('via', via);
+  strappo = setTimeout(() => { if (!$('lettura').hidden) accelera(!via) }, via ? 900 : 1700);
+}
+async function segui() {
+  let s;
+  try { s = await api('/api/stato?finestra=1') } catch (x) { occupata(false); return errore(x.message) }
+  const l = s.lavoro;
+  if (!l || l.errore) { occupata(false); vai('inizio'); return errore(l ? l.errore : '') }
+  if (l.finito) {
+    corri(1); $('l-t').innerHTML = '<b>GOL!</b> L\'analisi è pronta.'; $('annulla').disabled = true;
+    await new Promise(f => setTimeout(f, 4000));
+    occupata(false); programma().catch(() => {}); return apri(l.finito) }
+  $('l-t').textContent = l.totale && l.fatte < l.totale ? `${l.fase}: partita ${l.fatte + 1} di ${l.totale}` : l.fase + '…';
+  corri(l.totale ? .06 + .84 * l.fatte / l.totale : .03);
+  setTimeout(segui, 600);
+}
+// ---- analisi ----
+let A = null, S = null, M, kit, tinte, an = 'duelli', sub = 'contrasti', sel = null, duo = null, corr = false, lato = 'n';
+const st = g => g.st ||= Calcolo.conta(g.g);
+const VAL = {contrasti: s => s.m(0), falli: s => s.m(4) + s.m(5), tiri: s => s.m(8), corner: s => s.m(11)};
+const NOME = {contrasti: 'Contrasti a terra vinti, media a gara', falli: 'Falli subiti e fatti, media a gara', tiri: 'Tiri, media a gara', corner: 'Cross tentati, media a gara'};
+const vista = () => an === 'duelli' ? sub : an, val = (l, id) => VAL[vista()](st(M[l].get(id)));
+async function carica(id) {
+  A = await api('/api/analisi/' + id);
+  for (const l of LL) { A[l].avversari ||= []; A[l].avvisi ||= [] }
+  M = {}; for (const l of LL) M[l] = new Map(A[l].giocatori.map(g => [g.id, g]));
+  const [n, c] = Calcolo.maglie(A.n.colori, A.c.colori);
+  kit = {n, c}; tinte = Calcolo.barre(A.n.colori, A.c.colori);
+  S = A.scelta || Calcolo.proposta(A); sel = duo = null; corr = false;
+}
+async function apri(id) { try { await carica(id); localStorage.ultima = id; vai('analisi') } catch (x) { vai('inizio'); errore(x.message) } }
+let coda = Promise.resolve();
+// salvataggi in fila: l'ultimo cambiamento è sempre quello che resta
+function salva() { const id = A.id, dati = JSON.parse(JSON.stringify({scelta: S})); coda = coda.then(() => api('/api/analisi/' + id, dati)).catch(x => dico(x.message)) }
+
+function classi() {
+  const o = LL.flatMap(l => S[l].undici.map(id => [id, val(l, id) || 0])).sort((a, b) => b[1] - a[1]), v = x => +x.toFixed(1), lim = v(o[15][1]);
+  return new Map(o.map(([id, x], i) => [id, i < 3 && x > 0 ? 2 : v(x) <= lim ? 0 : 1]));
+}
+const maglia = (l, i, num, w = 36) => {
+  const [m, o, u, s] = kit[l], gk = i === 0, a = gk ? (l === 'n' ? '#F2C230' : '#7F56C5') : m, t = gk ? (l === 'n' ? '#1C1C1A' : '#fff') : u;
+  return `<svg width="${w}" height="${w * .92}" viewBox="0 0 38 35" aria-hidden="true"><path d="M12 2L3 6L0 15L7 17L8 14V34H30V14L31 17L38 15L35 6L26 2Q19 8 12 2Z" fill="${a}" stroke="#0007" stroke-linejoin="round"/>${gk ? '' : `<path d="${s ? 'M9.5 5V34M28.5 5V34' : 'M.6 13L7.6 15M37.4 13L30.4 15M12 2Q19 8 26 2'}" fill="none" stroke="${o}" stroke-width="2.2"/>`}<text x="19" y="25" text-anchor="middle" style="font:600 15px Barlow,sans-serif" fill="${t}">${num || ''}</text></svg>`;
+};
+const nomi = () => { const [a, b] = Calcolo.nomi(...LL.map(l => S[l].undici.map(i => M[l].get(i)))); return {n: a, c: b} };
+const RIGHE = '<svg viewBox="0 0 100 200" preserveAspectRatio="none" fill="none" stroke="#fff" stroke-opacity=".45" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2 1.5H98V198.5H2ZM2 100H98M24 1.5V20H76V1.5M37 1.5V9.5H63V1.5M24 198.5V180H76V198.5M37 198.5V190.5H63V198.5"/><ellipse vector-effect="non-scaling-stroke" cx="50" cy="100" rx="12" ry="13.5"/></svg>';
+
+function campo() {
+  const r = classi(), N = nomi();
+  $('campo').className = corr ? 'correggi' : '';
+  $('campo').innerHTML = RIGHE + LL.map(l => {
+    const p = Calcolo.posizioni(S[l].modulo);
+    return S[l].undici.map((id, i) => {
+      const [x, y] = l === 'n' ? p[i] : [100 - p[i][0], 100 - p[i][1]], v = z(val(l, id));
+      return `<button class="g${sel && sel.l === l && sel.i === i ? ' on' : ''}${duo && duo[l === 'n' ? 0 : 1] === id ? ' duo' : ''}" data-l="${l}" data-i="${i}" style="left:${x}%;top:${y}%" aria-label="${N[l][i]}, ${v}">${maglia(l, i, M[l].get(id).num)}<span class="v v${r.get(id)}">${v}</span>${N[l][i]}</button>`;
+    }).join('');
+  }).join('');
+  $('leg').innerHTML = `${foto ? '' : `<span style="flex-basis:100%">${NOME[vista()]}</span>`}<span><i class="v2"></i>Le 3 più alte</span><span><i class="v1"></i>Le altre</span><span><i class="v0"></i>Le più basse</span>`;
+}
+function titolo() {
+  const [d, h] = (A.quando || '').split(', '), m = d && d.split('/'), c = (A.competizione || '').replace(/^[^:]*: /, '').replace(/ - .*/, '');
+  return `${sq(A.n.nome, A.n.colori)}<div>${d ? `<b>${+m[0]} ${MM[m[1] - 1]}, ${h}</b>${c}` : 'contro'}</div><span class="sq">${A.c.nome}${cr(A.c.colori)}</span>`;
+}
+function testa() {
+  $('titolo').innerHTML = titolo();
+  for (const b of document.querySelectorAll('[data-a]')) b.setAttribute('aria-selected', b.dataset.a === an);
+  $('viste').innerHTML = corr ? '<b>Tocca chi vuoi sostituire</b>' : an === 'duelli' ? `<div class="seg" role="group" aria-label="Vista"><button id="v-contrasti" data-v="contrasti" aria-pressed="${sub === 'contrasti'}">Contrasti</button><button id="v-falli" data-v="falli" aria-pressed="${sub === 'falli'}">Falli</button></div>` : `<h2>${an === 'tiri' ? 'Tiri dei giocatori' : 'Cross dei giocatori'}</h2>`;
+  $('corr').textContent = corr ? 'Fatto' : 'Correggi formazione'; $('corr').className = corr ? 'primo' : ''; $('corr').setAttribute('aria-pressed', corr);
+  $('letta').textContent = `Letta da Diretta.it il ${giorno(A.creata)}`;
+}
+const stem = () => `<div class="riga" style="justify-content:space-between;margin:10px 0 4px">${sq(A.n.nome, A.n.colori)}${sq(A.c.nome, A.c.colori)}</div>`;
+
+function squadra() {
+  const box = $('squadra');
+  box.className = 'car' + (corr && sel ? ' foglio' : '');
+  box.innerHTML = corr ? correzione() : an === 'duelli' ? duelli() : numeri();
+  $('subiti').hidden = corr || an === 'duelli' || LL.every(l => !A[l].avversari.some(g => g.tiri || g.corner));
+  if (!$('subiti').hidden) $('subiti').innerHTML = numeri(true);
+}
+function duelli() {
+  const r = classi(), N = nomi(), n = (l, id) => N[l][S[l].undici.indexOf(id)], v = (l, id) => val(l, id) || 0;
+  const bol = (l, id) => `<span class="v v${r.get(id)}">${z(val(l, id))}</span>`;
+  const d = [...S.duelli].sort((a, b) => v('n', b[0]) + v('c', b[1]) - v('n', a[0]) - v('c', a[1])).slice(0, 6), max = Math.max(...d.flatMap(([a, b]) => [v('n', a), v('c', b)]), 1);
+  const R = (p, l, q) => `<div class="cf"><b>${p}</b><span>${l}</span><b>${q}</b></div>`, su = (s, i) => s.t(i) + ' su ' + s.t(i + 1), ca = s => s.ha(6) || !s.n ? cart(s.t(6), s.t(7)) : 'n.d.';
+  const pr = (s, l) => s.n + ' su ' + A[l].avversari.length;
+  return `<h2>${sub === 'falli' ? 'I sei duelli dei falli' : 'I sei duelli dei contrasti'}</h2>${stem()}` + d.map(([a, b]) => {
+    const on = duo && duo[0] === a && duo[1] === b, x = st(M.n.get(a)), y = st(M.c.get(b));
+    return `<button class="duello" data-d="${a}|${b}" aria-expanded="${!!on}"><span>${bol('n', a)}${n('n', a)}</span><span>${bol('c', b)}${n('c', b)}</span><span class="bar sx"><i style="width:${v('n', a) / max * 100}%;background:${tinte.n};height:8px"></i></span><span class="bar" style="flex-direction:row"><i style="width:${v('c', b) / max * 100}%;background:${tinte.c};height:8px"></i></span></button>`
+      + (on ? `<div class="det">${sub === 'falli' ? R(x.t(5), 'Falli subiti', y.t(5)) + R(x.t(4), 'Falli fatti', y.t(4)) + R(ca(x), 'Cartellini', ca(y)) : R(su(x, 0), 'A terra vinti', su(y, 0)) + R(su(x, 2), 'Aerei vinti', su(y, 2))}${R(pr(x, 'n'), 'Presenze', pr(y, 'c'))}</div>` : '');
+  }).join('') + '<p class="tenue aiuto" style="margin:8px 0 0">Tocca un duello per il confronto. Gli accoppiamenti seguono le posizioni in campo.</p>';
+}
+// Confronto libero: due giocatori qualsiasi, anche della stessa squadra o in panchina.
+const scelti = () => (S.confronto || ['', '']).map(v => { const [l, id] = v.split('|'), g = v && M[l].get(id); return g ? {l, g, v} : null });
+function confronto() {
+  const box = $('confronto'), [a, b] = scelti();
+  box.hidden = corr || an !== 'duelli' || !!foto && !(a && b);
+  if (box.hidden) return;
+  const voce = (l, g, mio, altro) => `<option value="${l}|${g.id}"${mio && mio.g === g ? ' selected' : ''}${altro && altro.g === g ? ' disabled' : ''}>${g.nome}${g.num ? ` (${g.num})` : ''}${g.assenza ? ', assente' : ''}</option>`;
+  const menu = (i, mio, altro) => `<select id="cf-${i}" aria-label="${i ? 'Secondo' : 'Primo'} giocatore"><option value="">${i ? 'Secondo' : 'Primo'} giocatore</option>${LL.map(l => {
+    const u = S[l].undici, p = A[l].giocatori.filter(g => !u.includes(g.id)).sort((x, y) => x.nome.localeCompare(y.nome, 'it'));
+    return `<optgroup label="${A[l].nome}, in campo">${u.map(id => voce(l, M[l].get(id), mio, altro)).join('')}</optgroup><optgroup label="${A[l].nome}, altri">${p.map(g => voce(l, g, mio, altro)).join('')}</optgroup>`;
+  }).join('')}</select>`;
+  let h = '<h2>Confronta due giocatori</h2>' + (foto ? `<div class="riga" style="justify-content:space-between;margin-top:10px">${[a, b].map(x => sq(x.g.nome, A[x.l].colori)).join('')}</div>` : `<div class="tendine">${menu(0, a, b)}${menu(1, b, a)}</div>`);
+  if (a && b) {
+    const x = st(a.g), y = st(b.g), su = (s, i) => s.ha(i) ? s.t(i) + ' su ' + s.t(i + 1) : '–', ca = s => s.ha(6) ? cart(s.t(6), s.t(7)) : s.n ? 'n.d.' : '–', t = (s, i) => s.ha(i) ? s.t(i) : '–', pr = (s, l) => s.n + ' su ' + A[l].avversari.length;
+    const R = (p, l, q) => `<div class="cf"><b>${p}</b><span>${l}</span><b>${q}</b></div>`, stessa = a.l === b.l ? ';opacity:.55' : '';
+    const media = (n, f) => { const p = f(x), q = f(y), max = Math.max(p || 0, q || 0, .1), w = v => (v || 0) / max * 100; return `<div class="num p"><b>${z(p)}</b><span>${n}</span><b>${z(q)}</b><div class="due"><div class="bar sx"><i style="width:${w(p)}%;background:${tinte[a.l]}"></i></div><div class="bar"><i style="width:${w(q)}%;background:${tinte[b.l]}${stessa}"></i></div></div></div>` };
+    h += media('Contrasti a terra vinti, media', VAL.contrasti) + media('Falli subiti e fatti, media', VAL.falli)
+      + `<div class="det" style="margin:4px 0 0">${R(su(x, 0), 'A terra vinti', su(y, 0))}${R(su(x, 2), 'Aerei vinti', su(y, 2))}${R(t(x, 5), 'Falli subiti', t(y, 5))}${R(t(x, 4), 'Falli fatti', t(y, 4))}${R(ca(x), 'Cartellini', ca(y))}${R(pr(x, a.l), 'Presenze', pr(y, b.l))}</div>`;
+  } else h += '<p class="tenue" style="margin:10px 0 0">Scegli chi vuoi, anche due compagni di squadra o chi parte dalla panchina.</p>';
+  box.innerHTML = h;
+}
+function numeri(subiti) {
+  const tir = an === 'tiri', k = (tir ? 'tiri' : 'corner') + (subiti ? '_subiti' : ''), V = tir ? ['Tiri', 'In porta'] : ['Corner', 'Primo tempo', 'Secondo tempo'];
+  const o = l => A[l].avversari.map(g => g[k]).filter(Boolean), m = (l, i) => o(l).reduce((s, g) => s + g[i], 0) / o(l).length;
+  // stessa scala per fatti e subiti, così le barre si confrontano
+  const scala = tir ? ['tiri', 'tiri_subiti'] : ['corner', 'corner_subiti'], max = Math.max(.1, ...LL.flatMap(l => scala.map(x => { const v = A[l].avversari.map(g => g[x]).filter(Boolean); return v.reduce((s, g) => s + g[0], 0) / v.length || 0 })));
+  const h = `<h2>${tir ? 'I tiri' : 'I corner'} ${subiti ? 'subiti' : 'di squadra'}</h2>`;
+  if (LL.every(l => !o(l).length)) return h + (A.versione >= 2 ? '<p>Diretta.it non mostra questi dati per le partite lette.</p>' : '<p>Questa analisi è della versione precedente, che non leggeva tiri, corner e cartellini. Con una nuova lettura si completa.</p><button class="primo" data-rileggi>Completa l\'analisi</button>');
+  const barra = (l, i) => `<i style="width:${(m(l, i) || 0) / max * 100}%;background:${tinte[l]}${subiti ? ';opacity:.55' : ''}"></i>`;
+  return `${h}<div class="riga" style="justify-content:space-between;margin-top:12px">${sq(A.n.nome, A.n.colori)}<span class="tenue">media a gara</span>${sq(A.c.nome, A.c.colori)}</div>`
+    + V.map((t, i) => `<div class="num${i ? ' p' : ''}"><b>${z(m('n', i))}</b><span>${t}${subiti && !i ? ' subiti' : ''}</span><b>${z(m('c', i))}</b><div class="due"><div class="bar sx">${barra('n', i)}</div><div class="bar">${barra('c', i)}</div></div></div>`).join('')
+    + (LL.some(l => o(l).length < A[l].avversari.length) ? `<div class="cf"><b>${o('n').length} su ${A.n.avversari.length}</b><span>Gare con il dato</span><b>${o('c').length} su ${A.c.avversari.length}</b></div>` : '')
+    + LL.map(l => `<details style="border-top:1px solid var(--linea);padding-top:8px;margin-top:6px"><summary>${cr(A[l].colori)}${A[l].nome}, gara per gara</summary><table><thead><tr><th>Contro</th>${(tir ? ['Tiri', 'In porta'] : ['Totali', '1° t.', '2° t.']).map(t => `<th>${t}</th>`).join('')}</tr></thead>${A[l].avversari.map(g => `<tr><td>${sq(g.nome, g.colori)}</td>${V.map((_, i) => `<td>${g[k] ? g[k][i] : 'n.d.'}</td>`).join('')}</tr>`).join('')}</table></details>`).join('');
+}
+function classifica() {
+  const b = $('classifica');
+  b.hidden = corr;
+  if (LL.every(l => !A[l].classifica)) { b.innerHTML = '<div class="riga" style="justify-content:space-between"><h2>Classifica</h2><span class="tenue">non disponibile</span></div>'; return }
+  const E = {V: 'vinta', N: 'pareggiata', P: 'persa'}, T = [['Pt', 'Punti'], ['G', 'Giocate'], ['V', 'Vinte'], ['N', 'Pari'], ['P', 'Perse'], ['GF', 'Gol fatti'], ['GS', 'Gol subiti']];
+  const riga = l => {
+    const c = A[l].classifica;
+    if (!c) return `<tr><td class="pos">–</td><td>${sq(A[l].nome, A[l].colori)}</td><td colspan="8">n.d.</td></tr>`;
+    return `<tr><td class="pos"${c.zona ? ` title="${c.zona}"` : ''}>${c.pos}ª</td><td>${sq(A[l].nome, A[l].colori)}</td><td><b>${c.punti}</b></td>${[c.giocate, c.vinte, c.pari, c.perse, c.gf, c.gs].map(x => `<td>${x}</td>`).join('')}<td class="forma" aria-label="Ultime ${c.forma.length}, dalla più lontana: ${[...c.forma].reverse().map(x => E[x]).join(', ')}">${[...c.forma].reverse().map(x => `<i class="f${x}" title="${E[x]}">${x}</i>`).join('')}</td></tr>`;
+  };
+  b.innerHTML = `<h2>Classifica</h2><table class="cla"><thead><tr><th></th><th></th>${T.map(([a, t]) => `<th><abbr title="${t}">${a}</abbr></th>`).join('')}<th class="forma">Ultime 5</th></tr></thead><tbody>${LL.map(riga).join('')}</tbody></table><p class="tenue" style="margin:8px 0 0">L'ultima partita giocata è il pallino a destra.${LL.map(l => { const c = A[l].classifica, d = c ? 3 * c.vinte + c.pari - c.punti : 0; return d > 0 ? ` ${A[l].nome}: ${d} ${d === 1 ? 'punto' : 'punti'} in meno rispetto ai risultati, di solito per una penalizzazione.` : '' }).join('')}</p>`;
+}
+// La soglia dei diffidati è verificata solo per la Serie A: quinto giallo, un turno.
+const diffidato = (l, g) => g.gialli === 4 && /^ITALIA: Serie A\b/.test(A[l].campionato || '');
+function giocatore() {
+  const b = $('giocatore');
+  b.className = 'car foglio'; b.hidden = !sel || corr;
+  if (b.hidden) return;
+  const {l, i} = sel, g = M[l].get(S[l].undici[i]), s = st(g), v = vista(), fr = (m, k) => m[k] === null ? 'n.d.' : m[k] + '/' + m[k + 1], tf = k => s.ha(k) ? s.t(k) + '/' + s.t(k + 1) : '–', t = k => s.ha(k) ? s.t(k) : '–';
+  const C = {
+    contrasti: [['A terra', 'Aerei'], m => [fr(m, 0), fr(m, 2)], [z(s.m(0)), z(s.m(2))], [tf(0), tf(2)]],
+    falli: [['Subiti', 'Fatti', 'Cartellini'], m => [nd(m[5]), nd(m[4]), m[6] === 0 && m[7] === 0 ? '' : cart(m[6], m[7])], [z(s.m(5)), z(s.m(4)), ''], [t(5), t(4), s.ha(6) ? cart(s.t(6), s.t(7)) : '–']],
+    tiri: [['Tiri', 'In porta'], m => [nd(m[8]), nd(m[9])], [z(s.m(8)), z(s.m(9))], [t(8), t(9)]],
+    corner: [['Tentati', 'Riusciti'], m => [nd(m[11]), nd(m[10])], [z(s.m(11)), z(s.m(10))], [t(11), t(10)]]
+  }[v];
+  const R = (c, a) => `<tr class="${c}">${a.map(x => `<td>${x}</td>`).join('')}</tr>`, u = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+  b.innerHTML = `<div class="riga" style="flex-wrap:nowrap">${maglia(l, i, g.num, 42)}<div><h2>${g.nome}</h2><span class="tenue">${A[l].nome}, ${u(s.n, 'presenza', 'presenze')} su ${A[l].avversari.length}${v === 'falli' ? `. In campionato ${u(g.gialli, 'giallo', 'gialli')} e ${u(g.rossi, 'rosso', 'rossi')}${diffidato(l, g) ? ', <b>diffidato</b>' : ''}` : ''}${[g.assenza, g.nota].filter(Boolean).map(x => '. ' + x).join('')}</span></div><button class="chiudi" id="chiudi" aria-label="Chiudi">×</button></div>
+ <table style="margin-top:8px"><thead><tr><th>${v === 'contrasti' ? 'Vinti/fatti' : v === 'corner' ? 'Cross contro' : 'Contro'}</th>${C[0].map(t => `<th>${t}</th>`).join('')}</tr></thead>${R('m', [v === 'contrasti' ? 'Media vinti' : 'Media a gara', ...C[2]])}${R('m', ['In tutto', ...C[3]])}${s.gare.map((m, k) => R('', [sq(A[l].avversari[k].nome, A[l].avversari[k].colori), ...(Array.isArray(m) ? C[1](m) : C[0].map(() => '–'))])).join('')}</table>`;
+}
+function correzione() {
+  const l = sel ? sel.l : lato, mod = [...new Set([...Calcolo.moduli, A[l].modulo, S[l].modulo])].sort();
+  const t = `<div class="testa" style="flex-wrap:nowrap;gap:8px"><h2 style="flex:1">Correggi la formazione</h2><button id="ripr" style="padding:0 12px">Ripristina</button>${sel ? '<button class="chiudi" id="chiudi" aria-label="Chiudi" style="margin:0">×</button>' : ''}</div><div class="riga"><div class="seg" role="group" aria-label="Squadra">${LL.map(k => `<button id="l-${k}" data-lato="${k}" aria-pressed="${k === l}">${A[k].nome}</button>`).join('')}</div><label class="riga">Modulo <select id="modulo">${mod.map(m => `<option${m === S[l].modulo ? ' selected' : ''}>${m}</option>`).join('')}</select></label></div>`;
+  if (!sel) return t + '<p class="tenue" style="margin:14px 0 0;font-size:16px">Tocca un giocatore sul campo: qui compare chi può prendere il suo posto, con la sua media.</p>';
+  const esce = M[l].get(S[l].undici[sel.i]), por = sel.i === 0;
+  const lista = A[l].giocatori.filter(g => !S[l].undici.includes(g.id) && (g.reparto === 'Portieri') === por).sort((a, b) => !!a.assenza - !!b.assenza || (b.reparto === esce.reparto) - (a.reparto === esce.reparto) || st(b).n - st(a).n);
+  return t + `<p style="margin:16px 0 0">Al posto di <b>${esce.nome}</b> gioca:</p><div class="pan">${lista.map(g => `<button data-entra="${g.id}">${maglia(l, sel.i, g.num, 30)}<span>${g.nome}<span class="tenue">${g.assenza ? 'Assente: ' + g.assenza : (g.ruolo || g.reparto) + ', ' + (st(g).n === 1 ? '1 presenza' : st(g).n + ' presenze')}</span></span>${st(g).n ? `<b>${z(VAL[vista()](st(g)))}</b>` : '<span class="tenue">–</span>'}</button>`).join('')}</div><p class="tenue" style="margin:10px 0 0">Tocca un altro compagno sul campo per scambiarli di posto.</p>`;
+}
+function note() {
+  const F = {ufficiale: 'formazione pubblicata su Diretta.it', probabile: 'formazione probabile di Diretta.it', ipotesi: 'formazione ipotizzata'};
+  const f = [...new Set(LL.map(l => F[A[l].fonte]))], ass = LL.flatMap(l => A[l].giocatori.filter(g => g.assenza && g.pres >= A[l].avversari.length / 2)).length;
+  $('note-t').textContent = 'Da controllare: ' + f.join(', ') + (ass ? `, ${ass} ${ass === 1 ? 'assente' : 'assenti'} di rilievo` : '');
+  const r = [];
+  for (const l of LL) {
+    const s = A[l], x = s.giocatori.filter(g => g.assenza && g.pres).map(g => `${g.nome} (${g.assenza.toLowerCase()})`);
+    r.push(`<b>${s.nome}:</b> ${F[s.fonte]}. ${s.avvisi.map(a => a.replace(/^Formazione ipotizzata partendo dall'undici/, 'Parte dall\'undici')).join(' ')}${x.length ? ` Assenti: ${x.join(', ')}.` : ''}`);
+    if (s.avversari.length < 10) r.push(`${s.nome}: solo ${s.avversari.length} partite di campionato disponibili.`);
+  }
+  if (!(A.versione >= 2)) r.push('Questa analisi è stata fatta prima che il programma leggesse tiri, corner e cartellini. ');
+  r.push(...A.avvisi, 'Diretta.it non sempre indica le squalifiche: controllale prima della partita.');
+  const a = (t, u) => `<a href="${u}" target="_blank" rel="noreferrer">${t}</a>`;
+  r.push(`Partite prese dall'archivio: ${A.da_archivio}. Lette ora: ${A.lette_ora}. Fonti: ${LL.map(l => a(A[l].nome + ' su Diretta.it', A[l].url)).join(', ')}${A.url ? ', ' + a('partita', A.url) : ''}.`);
+  $('note-l').innerHTML = r.map(t => `<li>${t}</li>`).join('');
+}
+function disegna() { testa(); campo(); classifica(); squadra(); confronto(); giocatore() }
+
+// ---- archivio ----
+let righeA = [], tutteA = false;
+async function archivio() {
+  const [s, r] = await Promise.all([api('/api/stato?finestra=1&elenco=1'), api('/api/archivio')]), kb = s.byte / 1024;
+  $('h-archivio').innerHTML = `<div><b>${s.partite}</b><span>${s.partite === 1 ? 'partita letta' : 'partite lette'}</span></div><div><b>${s.analisi.length}</b><span>${s.analisi.length === 1 ? 'analisi salvata' : 'analisi salvate'}</span></div><div><b>${kb < 100 ? Math.ceil(kb) + ' KB' : (kb / 1024).toFixed(1).replace('.', ',') + ' MB'}</b><span>sul tuo pc</span></div>`;
+  $('nessuna').hidden = s.analisi.length > 0;
+  $('salvate').innerHTML = s.analisi.map(a => `<div class="salvata"><button class="gara" data-n="${a.id}"><span>${a.casa}</span><time>${a.quando ? a.quando.replace(/\/\d{4}, /, '<br>') : ''}</time><span style="text-align:right">${a.trasferta}</span></button><button class="via" data-via="${a.id}" aria-label="Elimina ${a.titolo}" title="Elimina. Letta il ${giorno(a.creata)}">×</button></div>`).join('');
+  $('agg-st').textContent = `Conosco ${s.squadre} squadre, elenco del ${s.aggiornate}.`;
+  righeA = r; righe();
+}
+function righe() {
+  const f = $('filtro').value.trim().toLowerCase(), r = righeA.filter(p => (p.casa + ' ' + p.trasferta).toLowerCase().includes(f)), max = tutteA ? r.length : 40;
+  $('vuoto').hidden = r.length > 0; $('vuoto').textContent = righeA.length ? 'Nessuna partita con questo nome.' : 'L\'archivio è vuoto. Si riempie da solo a ogni analisi.';
+  $('righe').innerHTML = r.slice(0, max).map(p => `<tr><td>${p.casa} - ${p.trasferta}</td><td><b>${p.gol_casa}-${p.gol_trasferta}</b></td><td>${p.data.split('-').reverse().slice(0, 2).join('/')}</td><td class="arch-o tenue">${p.contiene}</td></tr>`).join('');
+  $('tutte').hidden = r.length <= max;
+}
+$('filtro').oninput = righe;
+$('tutte').onclick = () => { tutteA = true; righe() };
+// ---- pagine ----
+const PP = ['inizio', 'analisi', 'archivio'];
+async function pagina(p) {
+  if (!PP.includes(p)) p = 'inizio';
+  if (p === 'analisi' && !A) {
+    const s = await api('/api/stato?elenco=1').catch(() => null);
+    if (s && s.analisi.length) await carica((s.analisi.find(a => a.id === localStorage.ultima) || s.analisi[0]).id).catch(() => {});
+    if (!A) { dico('Scegli prima una partita.'); location.hash = 'inizio'; p = 'inizio' }
+  }
+  for (const x of PP) { $('p-' + x).hidden = $('h-' + x).hidden = x !== p; x === p ? $('n-' + x).setAttribute('aria-current', 'page') : $('n-' + x).removeAttribute('aria-current') }
+  if (p === 'analisi') { note(); disegna() }
+  if (p === 'archivio') await archivio().catch(x => dico(x.message));
+  if (p === 'inizio' && !cal?.aggiorno) programma().catch(x => errore(x.message));
+}
+const vai = p => { if (location.hash === '#' + p) pagina(p); else location.hash = p; scrollTo(0, 0) };
+
+document.addEventListener('click', async e => {
+  const q = s => e.target.closest(s); let b;
+  if (b = q('[data-vai]')) return vai(b.dataset.vai);
+  if (b = q('[data-lega]')) { lega = b.dataset.lega; $('q').value = ''; try { localStorage.lega = lega } catch {} return disegnaProgramma() }
+  if (q('#cal-ora')) return programma(true).catch(x => errore(x.message));
+  if (b = q('[data-via]')) {
+    if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = 'Elimina?'; return }
+    await api('/api/analisi/' + b.dataset.via, undefined, 'DELETE').catch(x => dico(x.message));
+    if (A && A.id === b.dataset.via) A = null;
+    return archivio();
+  }
+  if (b = q('.gara')) return b.dataset.n ? apri(b.dataset.n) : avvia({Partita: b.dataset.g});
+  if (!A) return;
+  if (b = q('[data-a]')) { an = b.dataset.a; duo = null; return disegna() }
+  if (b = q('[data-v]')) { sub = b.dataset.v; duo = null; return disegna() }
+  if (b = q('[data-lato]')) { lato = b.dataset.lato; sel = null; return disegna() }
+  if (b = q('[data-d]')) { duo = duo && duo.join('|') === b.dataset.d ? null : b.dataset.d.split('|'); sel = null; return disegna() }
+  if (b = q('[data-entra]')) {
+    // il duello resta legato alla posizione, non al giocatore uscito
+    const l = sel.l, u = S[l].undici, via = u[sel.i], k = l === 'n' ? 0 : 1, id = b.dataset.entra;
+    u[sel.i] = id; S.duelli.forEach(d => { if (d[k] === via) d[k] = id });
+    dico(`${M[l].get(id).nome} al posto di ${M[l].get(via).nome}`); sel = null; lato = l; salva(); return disegna();
+  }
+  if (b = q('.g')) {
+    const l = b.dataset.l, i = +b.dataset.i; duo = null;
+    if (corr && sel && sel.l === l && sel.i !== i && sel.i && i) {
+      const u = S[l].undici, k = l === 'n' ? 0 : 1, x = u[sel.i], y = u[i];
+      u[sel.i] = y; u[i] = x; S.duelli.forEach(d => d[k] = d[k] === x ? y : d[k] === y ? x : d[k]);
+      dico(`${M[l].get(x).nome} e ${M[l].get(y).nome} si scambiano di posto`); sel = null; salva();
+    } else sel = sel && sel.l === l && sel.i === i ? null : {l, i};
+    lato = l; return disegna();
+  }
+  if (q('#chiudi')) { sel = null; return disegna() }
+  if (q('#ripr')) { S = {...Calcolo.proposta(A), confronto: S.confronto}; sel = null; salva(); dico('Formazioni riportate alla proposta'); return disegna() }
+  if (q('#corr')) { corr = !corr; sel = duo = null; return disegna() }
+  if (q('#rileggi,[data-rileggi]')) {
+    if (A.partita_id) return avvia({Partita: A.partita_id});
+    vai('inizio'); $('q').value = `${A.n.nome} - ${A.c.nome}`; return $('form').requestSubmit();
+  }
+  if (b = q('#img')) {
+    const v = vista(); b.disabled = true; b.textContent = 'Preparo…';
+    try {
+      await coda;
+      const r = await fetch(`/immagine/${A.id}?v=${v}`);
+      if (!r.ok) throw Error((await r.json()).errore);
+      const u = URL.createObjectURL(await r.blob()), a = document.createElement('a');
+      a.href = u; a.download = `${A.n.nome}-${A.c.nome}-${v}.png`.replace(/\s+/g, '-').toLowerCase(); a.click();
+      setTimeout(() => URL.revokeObjectURL(u), 60000); dico('Immagine salvata nella cartella Download.');
+    } catch (x) { dico(x.message) }
+    b.disabled = false; b.textContent = 'Salva immagine';
+  }
+});
+document.addEventListener('change', e => {
+  if (/^cf-[01]$/.test(e.target.id)) { S.confronto = ['cf-0', 'cf-1'].map(i => $(i).value); salva(); confronto(); return $(e.target.id).focus() }
+   if (e.target.id === 'modulo') { const l = sel ? sel.l : lato; lato = l; S[l].modulo = e.target.value; S.duelli = Calcolo.duelli(S); sel = null; salva(); disegna() } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && A && (sel || duo)) { sel = duo = null; disegna() } });
+
+// ==== versione per telefono: le partite sono gia' lette, qui si aprono i file in dati/ ====
+const lette = {}; // un file per campionato, scaricato alla prima apertura
+let base = null, animazione = null;
+const memoria = {
+  leggi(k) { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } },
+  scrivi(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true } catch { return false } },
+  togli(k) { try { localStorage.removeItem(k) } catch {} }
+};
+async function dati(f) {
+  let r;
+  try { r = await fetch('dati/' + f + '.json', {cache: 'no-cache'}) } catch { throw Error('Non c\'è connessione. Riprova tra poco.') }
+  if (!r.ok) throw Error('Questa analisi non è disponibile. Ricarica la pagina.');
+  return r.json();
+}
+const impronta = a => LL.map(l => a[l].modulo + ':' + a[l].undici.join()).join('|');
+const passata = p => p.quando * 1000 < Date.now() - 3 * 3600e3;
+
+async function programma() {
+  if (!cal) {
+    $('cal-st').textContent = 'Carico le partite…';
+    cal = await dati('calendario');
+  }
+  disegnaProgramma();
+}
+function disegnaProgramma() {
+  const q = $('q').value.trim(), l = cal.leghe.find(x => x.chiave === lega) || cal.leghe[0];
+  $('leghe').innerHTML = cal.leghe.map(x => `<button data-lega="${x.chiave}" aria-pressed="${!q && x === l}">${x.nome}</button>`).join('');
+  const gruppi = (q ? cal.leghe : [l]).flatMap(x => x.giornate.map(g => ({x, g, pp: g.partite.filter(p => !passata(p) && (!q || trova(q, p)))}))).filter(o => o.pp.length);
+  $('gare').innerHTML = gruppi.map(({x, g, pp}, i) => `<div class="testa"><h2>${x.nome}${g.nome ? ', ' + turno(g.nome) : ''}</h2>${i ? '' : '<span class="tenue">Ora italiana</span>'}</div><div class="gare">${pp.map(carta).join('')}</div>`).join('')
+    || `<p>${q ? 'Nessuna partita in programma con questo nome. Qui trovi la prossima giornata di sei campionati.' : 'Le prossime partite arrivano con il prossimo aggiornamento.'}</p>`;
+  $('cal-st').textContent = `Dati letti da Diretta.it il ${giorno(cal.letto)}.`;
+}
+const piano = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const trova = (q, p) => piano(q).split(/\s+[-–—]\s+|\s+/).filter(Boolean).every(w => piano(p.casa + ' ' + p.trasferta).includes(w));
+
+async function carica(id) {
+  const k = cal.leghe.find(x => x.giornate.some(g => g.partite.some(p => p.id === id)))?.chiave;
+  if (!k) throw Error('Questa partita non è più in programma.');
+  lette[k] ||= dati(k);
+  let tutte; try { tutte = await lette[k] } catch (x) { delete lette[k]; throw x }
+  if (!tutte[id]) throw Error('Questa analisi non è ancora disponibile.');
+  A = structuredClone(tutte[id]); A.file = id;
+  for (const l of LL) { A[l].avversari ||= []; A[l].avvisi ||= [] }
+  M = {}; for (const l of LL) M[l] = new Map(A[l].giocatori.map(g => [g.id, g]));
+  const [n, c] = Calcolo.maglie(A.n.colori, A.c.colori);
+  kit = {n, c}; tinte = Calcolo.barre(A.n.colori, A.c.colori);
+  base = impronta(A);
+  // Le correzioni restano finche' la formazione proposta e' la stessa: se ne arriva una nuova, vince quella.
+  const m = memoria.leggi('scelta:' + id);
+  const buona = m && m.base === base && LL.every(l => m.scelta[l].undici.every(x => M[l].has(x)));
+  if (m && !buona) { memoria.togli('scelta:' + id); dico('È arrivata una formazione più recente: le tue correzioni sono state tolte.') }
+  S = buona ? m.scelta : Calcolo.proposta(A); sel = duo = null; corr = false;
+}
+function salva() { if (!memoria.scrivi('scelta:' + A.file, {base, scelta: S})) dico('Le modifiche valgono solo finché resti in questa pagina.') }
+
+// La prima volta che apri una partita Mbappé corre e segna; un tocco salta la scena.
+async function apri(id) {
+  if (inCorso) return;
+  errore();
+  const fermo = matchMedia('(prefers-reduced-motion:reduce)').matches, viste = memoria.leggi('viste') || [];
+  try {
+    if (!fermo && !viste.includes(id)) {
+      occupata(true); vai('inizio'); $('l-t').textContent = 'Fischio d\'inizio…'; $('annulla').disabled = false; corri(0);
+      let salta; const tocco = new Promise(r => salta = r), pausa = t => Promise.race([tocco, new Promise(r => setTimeout(r, t))]);
+      animazione = salta;
+      const letta = carica(id); letta.catch(() => {});
+      corri(.9); await pausa(2200); await letta;
+      corri(1); $('l-t').innerHTML = '<b>GOL!</b> L\'analisi è pronta.'; await pausa(3400);
+      memoria.scrivi('viste', [...viste, id].slice(-200));
+    } else await carica(id);
+    memoria.scrivi('ultima', id);
+    animazione = null; occupata(false); vai('analisi');
+  } catch (x) { animazione = null; occupata(false); vai('inizio'); errore(x.message) }
+}
+$('annulla').onclick = $('corsa').onclick = () => animazione && animazione();
+$('form').onsubmit = e => { e.preventDefault(); $('q').blur() };
+$('q').oninput = () => cal && disegnaProgramma();
+
+async function archivio() {
+  righeA = await dati('archivio');
+  const n = cal ? cal.leghe.flatMap(x => x.giornate.flatMap(g => g.partite)).filter(p => p.analisi).length : 0;
+  $('h-archivio').innerHTML = `<div><b>${righeA.length}</b><span>partite lette</span></div><div><b>${n}</b><span>analisi pronte</span></div>`;
+  righe();
+}
+async function pagina(p) {
+  if (!PP.includes(p)) p = 'inizio';
+  if (!cal) await programma().catch(x => errore(x.message));
+  if (p === 'analisi' && !A) {
+    const u = memoria.leggi('ultima');
+    if (u && cal?.leghe.some(x => x.giornate.some(g => g.partite.some(q => q.analisi === u)))) await carica(u).catch(() => {});
+    if (!A) { dico('Scegli prima una partita.'); location.hash = 'inizio'; p = 'inizio' }
+  }
+  for (const x of PP) { $('p-' + x).hidden = $('h-' + x).hidden = x !== p; x === p ? $('n-' + x).setAttribute('aria-current', 'page') : $('n-' + x).removeAttribute('aria-current') }
+  if (p === 'analisi') { note(); disegna() }
+  if (p === 'archivio') await archivio().catch(x => dico(x.message));
+  if (p === 'inizio' && cal) disegnaProgramma();
+}
+addEventListener('hashchange', () => pagina(location.hash.slice(1)));
+pagina(location.hash.slice(1));
+
+// ==== solo per il sito proprio: app installabile, dati freschi al rientro ====
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+let controllo = Date.now();
+async function rinfresca() {
+  if (document.hidden || inCorso || !cal || Date.now() - controllo < 60e3) return;
+  controllo = Date.now();
+  const nuovo = await dati('calendario').catch(() => null);
+  if (!nuovo || nuovo.letto === cal.letto) return;
+  cal = nuovo; for (const k in lette) delete lette[k];
+  if (!$('p-analisi').hidden && A && !corr) { const [s, u] = [an, sub]; await carica(A.file).then(() => { an = s; sub = u; note(); disegna(); dico('Dati aggiornati.') }).catch(() => {}) }
+  else if (!$('p-inizio').hidden) disegnaProgramma();
+}
+document.addEventListener('visibilitychange', rinfresca);
+setInterval(rinfresca, 5 * 60e3);
+// Invito a installare: Android offre un pulsante, su iPhone si passa da Condividi.
+const installata = matchMedia('(display-mode:standalone)').matches || navigator.standalone;
+if (!installata) {
+  const iphone = /iPhone|iPad/.test(navigator.userAgent), box = $('installa');
+  if (iphone) { box.innerHTML = '<span>Per averla come app: <b>Condividi</b>, poi <b>Aggiungi alla schermata Home</b>.</span>'; box.hidden = false }
+  let invito;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); invito = e; box.innerHTML = '<button class="primo" id="inst">Installa FOOTBRAIN</button>'; box.hidden = false; $('inst').onclick = async () => { invito.prompt(); await invito.userChoice; box.hidden = true } });
+  addEventListener('appinstalled', () => box.hidden = true);
+}
+
+// ---- avvisi: il telefono crea un codice, chi gestisce l'app lo aggiunge all'elenco una volta sola ----
+const CHIAVE = 'BE_vvNX-baS3Vj7DXClTW64ClBgieCFuldLNy83P1kMoqsgZ_1-f482Jsvozvygmu8GCP3YrENvs12x576XXRWk';
+const daUrl = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const perUrl = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function avvisi() {
+  const b = $('avvisi'), si = 'PushManager' in window && 'Notification' in window;
+  if (!cal) return;
+  if (!si) { b.innerHTML = `<h2>Avvisi</h2><p>${/iPhone|iPad/.test(navigator.userAgent) && !installata ? 'Prima aggiungi FOOTBRAIN alla schermata Home e aprila da lì.' : 'Questo browser non riceve avvisi.'}</p>`; return }
+  const mie = memoria.leggi('avvisi') || cal.leghe.map(l => l.chiave);
+  b.innerHTML = `<h2>Avvisi sulle formazioni ufficiali</h2><p>Scegli i campionati, poi manda il codice a chi ti ha dato l'app. Serve una volta sola.</p><div class="scelta">${cal.leghe.map(l => `<label><input type="checkbox" value="${l.chiave}"${mie.includes(l.chiave) ? ' checked' : ''}> ${l.nome}</label>`).join('')}</div><button class="primo" id="attiva">Attiva e crea il codice</button><div id="codice" hidden><textarea readonly rows="3" aria-label="Codice da mandare"></textarea><button id="manda">Manda il codice</button></div>`;
+  $('attiva').onclick = async () => {
+    const l = [...b.querySelectorAll('input:checked')].map(x => x.value);
+    if (!l.length) return dico('Scegli almeno un campionato.');
+    try {
+      if (await Notification.requestPermission() !== 'granted') return dico('Gli avvisi sono bloccati. Attivali nelle impostazioni del telefono.');
+      const r = await navigator.serviceWorker.ready, s = await r.pushManager.getSubscription() || await r.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: daUrl(CHIAVE)});
+      memoria.scrivi('avvisi', l); mostraCodice(s.endpoint, s.getKey('p256dh'), s.getKey('auth'), l);
+    } catch { dico('Non riesco ad attivare gli avvisi. Riprova tra poco.') }
+  };
+}
+function mostraCodice(e, p, a, l) {
+  const t = 'FB1.' + perUrl(new TextEncoder().encode(JSON.stringify({e, p: perUrl(p), a: perUrl(a), l})));
+  const c = $('codice'); c.hidden = false; c.querySelector('textarea').value = t;
+  $('manda').onclick = async () => {
+    try { if (navigator.share) return await navigator.share({text: t}); await navigator.clipboard.writeText(t); dico('Codice copiato.') }
+    catch (x) { if (x.name !== 'AbortError') c.querySelector('textarea').select() }
+  };
+}
+$('n-archivio').addEventListener('click', avvisi); if (location.hash === '#archivio') setTimeout(avvisi, 800);
+const daAvviso = async id => { await dati('calendario').then(c => { cal = c; for (const k in lette) delete lette[k] }).catch(() => {}); if (id) apri(id); else vai('inizio') };
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data && 'apri' in e.data) daAvviso(e.data.apri) });
+{ const id = new URLSearchParams(location.search).get('apri'); if (id) { history.replaceState(null, '', location.pathname); daAvviso(id) } }

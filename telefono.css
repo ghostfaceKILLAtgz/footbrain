@@ -1,0 +1,35 @@
+/* aggiunte per l'uso da telefono */
+html{-webkit-text-size-adjust:100%}
+button,summary{touch-action:manipulation;-webkit-tap-highlight-color:#0000}
+select,input{font-size:16px}
+.corsa{cursor:pointer}
+@media(max-width:700px){
+ body{padding-bottom:64px}
+ .barra>button{position:fixed;bottom:0;z-index:8;width:33.34%;height:60px;border-radius:0;background:var(--notte);color:#CFE0D5;font-size:16px}
+ #n-inizio{left:0}#n-analisi{left:33.33%}#n-archivio{left:66.66%}
+ .barra>button[aria-current=page]{background:var(--notte);color:var(--giallo);box-shadow:inset 0 3px var(--giallo)}
+ .marchio span{display:inline}
+ .barra{padding-block:8px}
+ .apertura{padding-block:14px 22px}.apertura h1{font-size:34px;margin-bottom:14px}
+ #leghe{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#leghe button{padding:0 14px}
+ .sez{padding-block:18px 28px}
+ #toast{bottom:76px;width:max-content}
+ .foglio{padding-bottom:24px}
+}
+@media(max-width:560px){
+ .partita{gap:8px;align-items:start}
+ .partita>.sq{flex-direction:column;gap:6px;font-size:25px;text-align:center;justify-content:flex-start!important}
+ .partita>.sq:last-child svg{order:-1}
+ .partita div{padding-top:8px;font-size:14px}.partita div b{font-size:16px}
+ .cla tr{grid-template-columns:34px repeat(7,minmax(0,1fr))!important}
+ .cla tbody td:nth-child(2){grid-column:2/-1!important;grid-row:1}
+ .cla td:nth-child(2) .sq{white-space:normal}
+ .cla thead th:nth-child(2){display:none}
+ .cla thead th:nth-child(n+3),.cla tbody td:nth-child(n+3):not(.forma){text-align:center}
+ .cla tbody td:nth-child(3){grid-column:2}
+ .cla tbody td.forma{grid-column:2/-1!important;text-align:left}
+ .stem,.car>.riga{flex-wrap:nowrap}
+ .car>.riga .sq{font-size:15px}
+}
+@media(max-width:560px){.partita>.sq svg{display:block!important;width:26px;height:auto}.partita{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.partita>.sq{overflow-wrap:anywhere}}
+@media(max-width:350px){.partita{gap:4px}.partita>.sq{font-size:18px}.partita div b{font-size:14px}.partita div{font-size:13px}#viste .seg button{padding:0 4px;font-size:14px}.sopra>button{font-size:14px}}

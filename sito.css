@@ -1,0 +1,11 @@
+/* solo per il sito proprio: bordi dello schermo quando e' installata */
+header{padding-top:env(safe-area-inset-top)}
+.installa{margin-top:16px;color:#fff}.installa button{width:100%;min-height:52px;font-size:18px}
+@media(max-width:700px){
+ body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+ .barra>button{height:calc(60px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom)}
+ .foglio{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+ #toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+}
+.avvisi{margin-bottom:24px}.avvisi p{margin:8px 0 12px}.scelta{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-bottom:14px}.scelta label{display:flex;align-items:center;gap:8px;min-height:44px}.scelta input{width:22px;height:22px;accent-color:var(--prato)}
+.avvisi textarea{width:100%;margin:14px 0 8px;font:14px/1.4 monospace;border:1px solid var(--linea);border-radius:10px;padding:10px;resize:none}
