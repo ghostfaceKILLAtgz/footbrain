@@ -443,6 +443,45 @@ async function pagina(p) {
   if (p === 'archivio') await archivio().catch(x => dico(x.message));
   if (p === 'inizio' && cal) disegnaProgramma();
 }
+// ==== sezione Caldi: per ogni partita i cinque incroci più forti ====
+PP.splice(1, 0, 'caldi');
+let caldi = null, caldiDi = '', legaCaldi = 'tutte';
+const TIPI = {
+  contrasti: ['Contrasti a terra vinti', 'ne vince', 'ne vince'], aerei: ['Duelli aerei vinti', 'ne vince', 'ne vince'],
+  falli: ['Falli: chi li subisce contro chi li fa', 'ne subisce', 'ne fa'], corner: ['Corner', 'ne batte', 'ne concede'],
+  tiri: ['Tiri di squadra', 'ne fa', 'ne subisce'], tiratore: ['Chi tira contro chi concede tiri', 'ne fa', 'ne subisce']
+};
+const FIAMMA = '<svg width="13" height="16" viewBox="0 0 13 16" aria-hidden="true"><path d="M7 0C7.500 3.500 12.500 5.500 12.500 10.200A6 5.800 0 0 1 .5 10.200C.5 7.500 2 6 3 4.200C3.700 5.300 4.300 5.800 5 6C4.800 3.800 5.500 1.500 7 0Z" fill="currentColor"/></svg>';
+const gradi = c => `<span class="gradi${c >= 90 ? ' rov' : c >= 80 ? ' cal' : ''}" aria-label="Calore ${c} su 100">${FIAMMA}${c}</span>`;
+function incrocio(x, p, conPartita) {
+  const [t, va, vb] = TIPI[x.tipo], col = l => l === 'n' ? p.casa_colori : p.trasferta_colori;
+  const parte = (o, v, c) => `<div class="${c}">${sq(o.nome, col(o.l))}<b>${z(o.v)}</b><span>${v} a gara<br>${o.p}${o.id ? 'º' : 'ª'} su ${o.su}</span></div>`;
+  const g = x.b.gialli >= 2 ? `<p class="tenue">${x.b.nome} ha preso ${x.b.gialli} gialli nelle ultime partite lette.</p>` : '';
+  return `<div class="incrocio">${conPartita ? `<button class="di" data-n="${p.id}">${p.casa} - ${p.trasferta}, ${quando(p.data).replace('<br>', ' alle ')}</button>` : ''}<div class="cima"><span>${t}</span>${gradi(x.calore)}</div><div class="contro">${parte(x.a, va, 'a')}${parte(x.b, vb, 'b')}</div>${g}</div>`;
+}
+async function disegnaCaldi() {
+  if (caldiDi !== cal.letto) { caldi = null; caldiDi = cal.letto }
+  caldi ||= await dati('caldi').catch(x => { dico(x.message); return null });
+  if (!caldi) return;
+  const PG = cal.leghe.filter(l => legaCaldi === 'tutte' || l.chiave === legaCaldi).flatMap(l => l.giornate.flatMap(g => g.partite)).filter(p => caldi[p.id]?.length && !passata(p)).sort((a, b) => a.quando - b.quando);
+  $('leghe-caldi').innerHTML = [{chiave: 'tutte', nome: 'Tutte'}, ...cal.leghe].map(l => `<button data-caldi="${l.chiave}" aria-pressed="${l.chiave === legaCaldi}">${l.nome}</button>`).join('');
+  // il più caldo di ogni partita, poi i primi cinque
+  const top = PG.map(p => ({p, x: caldi[p.id][0]})).sort((a, b) => b.x.calore - a.x.calore || a.x.a.p + a.x.b.p - b.x.a.p - b.x.b.p).slice(0, 5);
+  $('caldi-top').innerHTML = top.length ? `<h2>I 5 più caldi in arrivo</h2><div class="car">${top.map(({p, x}) => incrocio(x, p, true)).join('')}</div>` : '<p>I duelli delle prossime partite arrivano con il prossimo aggiornamento.</p>';
+  let g = '';
+  $('caldi-gare').innerHTML = PG.map(p => {
+    const [a, m, d] = p.data.slice(0, 10).split('-').map(Number), t = `${['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'][new Date(a, m - 1, d).getDay()]} ${d} ${MM[m - 1]}`, capo = t === g ? '' : `<h2 class="giornata">${t[0].toUpperCase() + t.slice(1)}</h2>`;
+    g = t;
+    return `${capo}<details class="car caldo" id="caldo-${p.id}"><summary><span class="chi">${sq(p.casa, p.casa_colori)}${sq(p.trasferta, p.trasferta_colori)}</span><time>${p.data.slice(11)}</time>${gradi(caldi[p.id][0].calore)}</summary>${caldi[p.id].map(x => incrocio(x, p)).join('')}<button class="tutta" data-n="${p.id}">Apri l'analisi della partita</button></details>`;
+  }).join('');
+}
+const paginaPrima = pagina;
+pagina = async p => { await paginaPrima(p); if (!$('p-caldi').hidden) await disegnaCaldi() };
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-caldi]'), b = e.target.closest('.di,.tutta');
+  if (a) { legaCaldi = a.dataset.caldi; disegnaCaldi() }
+  if (b) apri(b.dataset.n);
+});
 addEventListener('hashchange', () => pagina(location.hash.slice(1)));
 pagina(location.hash.slice(1));
 
@@ -457,6 +496,7 @@ async function rinfresca() {
   cal = nuovo; for (const k in lette) delete lette[k];
   if (!$('p-analisi').hidden && A && !corr) { const [s, u] = [an, sub]; await carica(A.file).then(() => { an = s; sub = u; note(); disegna(); dico('Dati aggiornati.') }).catch(() => {}) }
   else if (!$('p-inizio').hidden) disegnaProgramma();
+  else if (!$('p-caldi').hidden) disegnaCaldi();
 }
 document.addEventListener('visibilitychange', rinfresca);
 setInterval(rinfresca, 5 * 60e3);
@@ -478,15 +518,13 @@ function avvisi() {
   const b = $('avvisi'), si = 'PushManager' in window && 'Notification' in window;
   if (!cal) return;
   if (!si) { b.innerHTML = `<h2>Avvisi</h2><p>${/iPhone|iPad/.test(navigator.userAgent) && !installata ? 'Prima aggiungi FOOTBRAIN alla schermata Home e aprila da lì.' : 'Questo browser non riceve avvisi.'}</p>`; return }
-  const mie = memoria.leggi('avvisi') || cal.leghe.map(l => l.chiave);
-  b.innerHTML = `<h2>Avvisi sulle formazioni ufficiali</h2><p>Scegli i campionati, poi manda il codice a chi ti ha dato l'app. Serve una volta sola.</p><div class="scelta">${cal.leghe.map(l => `<label><input type="checkbox" value="${l.chiave}"${mie.includes(l.chiave) ? ' checked' : ''}> ${l.nome}</label>`).join('')}</div><button class="primo" id="attiva">Attiva e crea il codice</button><div id="codice" hidden><textarea readonly rows="3" aria-label="Codice da mandare"></textarea><button id="manda">Manda il codice</button></div>`;
+  b.innerHTML = `<h2>Avvisi della Serie A</h2><p>I duelli più caldi circa 4 ore prima della partita, e le formazioni ufficiali quando escono. Crea il codice e mandalo a chi ti ha dato l'app: serve una volta sola.</p><button class="primo" id="attiva">Attiva e crea il codice</button><div id="codice" hidden><textarea readonly rows="3" aria-label="Codice da mandare"></textarea><button id="manda">Manda il codice</button></div>`;
   $('attiva').onclick = async () => {
-    const l = [...b.querySelectorAll('input:checked')].map(x => x.value);
-    if (!l.length) return dico('Scegli almeno un campionato.');
+    const l = ['serie-a'];
     try {
       if (await Notification.requestPermission() !== 'granted') return dico('Gli avvisi sono bloccati. Attivali nelle impostazioni del telefono.');
       const r = await navigator.serviceWorker.ready, s = await r.pushManager.getSubscription() || await r.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: daUrl(CHIAVE)});
-      memoria.scrivi('avvisi', l); mostraCodice(s.endpoint, s.getKey('p256dh'), s.getKey('auth'), l);
+      mostraCodice(s.endpoint, s.getKey('p256dh'), s.getKey('auth'), l);
     } catch { dico('Non riesco ad attivare gli avvisi. Riprova tra poco.') }
   };
 }
@@ -499,6 +537,6 @@ function mostraCodice(e, p, a, l) {
   };
 }
 $('n-archivio').addEventListener('click', avvisi); if (location.hash === '#archivio') setTimeout(avvisi, 800);
-const daAvviso = async id => { await dati('calendario').then(c => { cal = c; for (const k in lette) delete lette[k] }).catch(() => {}); if (id) apri(id); else vai('inizio') };
+const daAvviso = async id => { await dati('calendario').then(c => { cal = c; for (const k in lette) delete lette[k] }).catch(() => {}); if (id === 'caldi') vai('caldi'); else if (id) apri(id); else vai('inizio') };
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data && 'apri' in e.data) daAvviso(e.data.apri) });
 { const id = new URLSearchParams(location.search).get('apri'); if (id) { history.replaceState(null, '', location.pathname); daAvviso(id) } }

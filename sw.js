@@ -17,7 +17,7 @@ self.addEventListener('fetch', e => {
 // Avvisi sulle formazioni
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json() } catch {}
-  e.waitUntil(self.registration.showNotification(d.t || 'FOOTBRAIN', {body: d.b || 'Ci sono novità.', icon: 'icone/icona-192.png', tag: d.id || 'formazioni', data: {id: /^\w{8}$/.test(d.id) ? d.id : ''}}));
+  e.waitUntil(self.registration.showNotification(d.t || 'FOOTBRAIN', {body: d.b || 'Ci sono novità.', icon: 'icone/icona-192.png', tag: (d.p || '') + (d.id || d.t || 'formazioni'), data: {id: d.p === 'caldi' ? 'caldi' : /^\w{8}$/.test(d.id) ? d.id : ''}}));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const id = e.notification.data?.id || '';

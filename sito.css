@@ -9,3 +9,26 @@ header{padding-top:env(safe-area-inset-top)}
 }
 .avvisi{margin-bottom:24px}.avvisi p{margin:8px 0 12px}.scelta{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-bottom:14px}.scelta label{display:flex;align-items:center;gap:8px;min-height:44px}.scelta input{width:22px;height:22px;accent-color:var(--prato)}
 .avvisi textarea{width:100%;margin:14px 0 8px;font:14px/1.4 monospace;border:1px solid var(--linea);border-radius:10px;padding:10px;resize:none}
+/* sezione Caldi */
+#leghe-caldi{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}#leghe-caldi button{flex:none;padding:0 14px}
+#caldi-top h2{margin:22px 0 12px}#caldi-top .car{padding-block:4px}
+.incrocio{padding:14px 0;border-top:1px solid var(--linea)}.incrocio:first-child{border-top:0}
+.incrocio .cima{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}
+.incrocio .di{display:block;min-height:0;border:0;background:none;padding:6px 0;margin:-6px 0 0;color:var(--prato);text-align:left;text-decoration:underline;text-underline-offset:3px}
+.incrocio>p{margin:8px 0 0}
+.contro{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.contro>div{display:flex;flex-direction:column;gap:2px;align-items:flex-start}.contro>.b{align-items:flex-end;text-align:right}
+.contro .sq{font-size:16px;overflow-wrap:anywhere}.contro .b .sq{flex-direction:row-reverse}
+.contro b{font:700 30px/1 "Barlow Condensed","Arial Narrow",sans-serif}
+.contro div>span:last-child{color:var(--tenue);font-size:14px;line-height:1.35}
+.gradi{display:inline-flex;align-items:center;gap:5px;flex:none;border-radius:8px;padding:3px 9px;font-weight:600;background:#E4E9E5;color:var(--ink)}
+.gradi.cal{background:var(--giallo)}.gradi.rov{background:var(--rosso);color:#fff}
+.giornata{margin:26px 0 12px}
+.caldo{margin-bottom:10px;padding-block:0}
+.caldo summary{display:flex;align-items:center;gap:12px;min-height:72px;cursor:pointer;list-style:none}.caldo summary::-webkit-details-marker{display:none}
+.caldo .chi{flex:1;display:flex;flex-direction:column;gap:4px;font-weight:600}
+.caldo[open] summary{border-bottom:1px solid var(--linea)}
+.caldo .tutta{width:100%;margin:4px 0 16px}
+.come{margin-top:22px}.come p{margin:10px 0 0}
+@media(max-width:700px){.barra>button{width:25%!important;padding:0 4px!important}#n-inizio{left:0!important}#n-caldi{left:25%}#n-analisi{left:50%!important}#n-archivio{left:75%!important}}
+@media(min-width:701px){#p-caldi{max-width:760px}}
