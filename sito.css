@@ -55,3 +55,8 @@ header{padding-top:env(safe-area-inset-top)}
 .fo .tenue{font-size:14px}.fo .da{min-width:74px;text-align:right;color:var(--tenue)}.fo .da b{color:var(--ink);font-size:18px}.fo .da i{font-style:normal}
 #forma details{border-top:1px solid var(--linea);margin-top:8px}#forma summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}#forma p{margin:6px 0}
 .g .fr-c svg{display:inline-block;margin:0;filter:none;vertical-align:-1px}.fr-c{white-space:nowrap}
+/* In casa e fuori */
+#casa table,.casa-g{margin-top:10px;table-layout:fixed;width:100%}#casa th:first-child,.casa-g th:first-child{width:46%}
+#casa .chi-gioca td{padding-top:14px;border-bottom:0}#casa .chi-gioca td>*{display:inline-flex;vertical-align:middle}#casa .chi-gioca .sq{font-weight:600;margin-right:8px}
+.qui{font-weight:700;background:#FFF1B8;box-shadow:inset 0 -2px var(--giallo)}
+#casa .gare-n td{font-size:14px}#casa>p{margin:12px 0 0}

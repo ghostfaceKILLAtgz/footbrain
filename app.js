@@ -564,6 +564,25 @@ async function disegnaForma() {
     + `<details><summary>Come leggere le frecce</summary><p>La freccia compare quando la media delle ultime 3 partite da titolare è molto diversa da quella delle precedenti. Il primo numero è prima, il secondo è adesso.${vista() === 'falli' ? ' Sul campo S vuol dire falli subiti, F falli fatti.' : ''}</p><p>Dice cosa è successo di recente, non cosa succederà: nelle partite già giocate, dopo una freccia i giocatori sono tornati, in media, vicino ai loro numeri abituali.</p></details>`;
 }
 const disegnaSenzaForma = disegna; disegna = () => { disegnaSenzaForma(); disegnaForma() };
+// ==== In casa e fuori: tiri e corner di squadra, e ogni giocatore nella sua scheda ====
+const mediaCasa = (gg, f) => { const v = gg.map(f).filter(x => x !== null && x !== undefined); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : NaN };
+const lati = {n: true, c: false}; // la prima squadra gioca in casa
+async function disegnaCasa() {
+  const b = $('casa'), id = A.file; b.hidden = corr || an === 'duelli';
+  if (!b.hidden) {
+    const L = cal.leghe.find(l => l.giornate.some(g => g.partite.some(p => p.id === id))), tutte = await lette[L.chiave]; if (A.file !== id || an === 'duelli') return;
+    const k = an === 'tiri' ? 'tiri' : 'corner', V = [[k === 'tiri' ? 'Tiri fatti' : 'Corner battuti', g => g[k]?.[0]], [k === 'tiri' ? 'Tiri subiti' : 'Corner concessi', g => g[k + '_subiti']?.[0]]];
+    const riga = (t, gg, f, qui) => `<tr><td>${t}</td>${[true, false].map(c => `<td${qui === c ? ' class="qui"' : ''}>${z(mediaCasa(gg.filter(g => g.casa === c), f))}</td>`).join('')}</tr>`;
+    const lega = Object.values(tutte).flatMap(a => [a.n, a.c]).flatMap(s => s.avversari);
+    b.innerHTML = `<h2>In casa e fuori</h2><table><thead><tr><th>Media a gara</th><th>In casa</th><th>Fuori</th></tr></thead>${LL.map(l => { const gg = A[l].avversari, c = gg.filter(g => g.casa).length; return `<tbody><tr class="chi-gioca"><td colspan="3">${sq(A[l].nome, A[l].colori)}<span class="tenue">stavolta ${lati[l] ? 'in casa' : 'fuori'}</span></td></tr>${V.map(([t, f]) => riga(t, gg, f, lati[l])).join('')}<tr class="tenue gare-n"><td>Partite lette</td><td>${c}</td><td>${gg.length - c}</td></tr></tbody>` }).join('')}<tbody><tr class="chi-gioca"><td colspan="3"><b>Tutta la ${L.nome}</b></td></tr>${riga(V[0][0], lega, V[0][1])}</tbody></table><p class="tenue">In evidenza il numero che conta stavolta. In casa si tira e si batte di più in tutto il campionato; con circa 5 partite per parte, lo scarto di una sola squadra può essere un caso.</p>`;
+  }
+  // scheda del giocatore toccato
+  const s = $('giocatore'); if (s.hidden || !sel || s.querySelector('.casa-g')) return;
+  const g = M[sel.l].get(S[sel.l].undici[sel.i]), v = vista(), gg = Calcolo.conta(g.g).gare.map((x, i) => [x, A[sel.l].avversari[i]?.casa]).filter(([x]) => Array.isArray(x));
+  const K = {contrasti: [['A terra', 0], ['Aerei', 2]], falli: [['Subiti', 5], ['Fatti', 4]], tiri: [['Tiri', 8], ['In porta', 9]], corner: [['Tentati', 11], ['Riusciti', 10]]}[v], n = c => gg.filter(x => x[1] === c).length;
+  if (gg.length) s.insertAdjacentHTML('beforeend', `<table class="casa-g"><thead><tr><th>Media a gara</th><th>In casa (${n(true)})</th><th>Fuori (${n(false)})</th></tr></thead><tbody>${K.map(([t, i]) => `<tr><td>${t}</td>${[true, false].map(c => `<td${lati[sel.l] === c ? ' class="qui"' : ''}>${z(mediaCasa(gg.filter(x => x[1] === c), x => x[0][i]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+}
+const disegnaSenzaCasa = disegna; disegna = () => { disegnaSenzaCasa(); disegnaCasa() };
 addEventListener('hashchange', () => pagina(location.hash.slice(1)));
 pagina(location.hash.slice(1));
 
