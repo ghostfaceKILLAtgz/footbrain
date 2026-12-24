@@ -47,3 +47,11 @@ header{padding-top:env(safe-area-inset-top)}
 .arb{flex-wrap:nowrap;gap:12px}.arb>svg{flex:none;color:var(--prato)}.arb>div{flex:1}
 .fis{flex:none;border-radius:8px;padding:3px 10px;font-weight:600;background:#E4E9E5}.fis.rov{background:var(--rosso);color:#fff}.fis.pra{background:var(--prato);color:#fff}
 #arbitro table{margin-top:10px}#arbitro p{margin:10px 0 0}
+/* In forma */
+.fr{flex:none;vertical-align:-1px}
+.fr-c{position:absolute;right:calc(50% + 7px);top:-2px;background:#fff;color:#0D3322;border-radius:9px;padding:0 4px;font-size:12px;line-height:16px;font-weight:600;box-shadow:0 0 0 1.5px #276B33}
+#forma h3{font:600 16px/1.3 Barlow,sans-serif;margin:14px 0 4px;display:flex;align-items:center;gap:7px}
+.fo{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;min-height:38px;border-top:1px solid var(--linea)}
+.fo .tenue{font-size:14px}.fo .da{min-width:74px;text-align:right;color:var(--tenue)}.fo .da b{color:var(--ink);font-size:18px}.fo .da i{font-style:normal}
+#forma details{border-top:1px solid var(--linea);margin-top:8px}#forma summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}#forma p{margin:6px 0}
+.g .fr-c svg{display:inline-block;margin:0;filter:none;vertical-align:-1px}.fr-c{white-space:nowrap}

@@ -538,6 +538,32 @@ async function arbitro() {
     + (a.tipo === 'pochi' && a.m ? '<p class="tenue">Con meno di 4 partite la media dice poco.</p>' : '');
 }
 const disegnaSenza = disegna; disegna = () => { disegnaSenza(); arbitro() };
+// ==== In forma: chi nelle ultime 3 da titolare si è staccato dai suoi numeri. Solo informazione, non entra nel calore ====
+let forma = null, formaDi = '';
+const F_VISTA = {contrasti: ['contrasti', 'aerei'], falli: ['subiti', 'fatti'], tiri: ['tiri'], corner: ['cross']};
+const F_NOME = {contrasti: 'contrasti vinti', aerei: 'duelli aerei vinti', subiti: 'falli subiti', fatti: 'falli fatti', tiri: 'tiri', cross: 'cross'};
+const freccia = d => `<svg class="fr" width="11" height="11" viewBox="0 0 10 10" aria-hidden="true"><path d="${d > 0 ? 'M5 .8L9.4 9H.6Z' : 'M5 9.2L.6 1H9.4Z'}" fill="currentColor"/></svg>`;
+async function disegnaForma() {
+  const b = $('forma'), id = A.file;
+  if (formaDi !== cal.letto) { forma = null; formaDi = cal.letto }
+  forma ||= await dati('forma').catch(() => ({}));
+  if (A.file !== id) return;
+  const kk = F_VISTA[vista()], N = nomi(), rr = [];
+  document.querySelectorAll('#campo .fr-c').forEach(x => x.remove());
+  for (const l of LL) S[l].undici.forEach((g, i) => {
+    const f = forma[g], mie = f ? kk.filter(k => f[k]) : []; if (!mie.length) return;
+    for (const k of mie) rr.push({l, i, k, nome: N[l][i], u: f[k][0], p: f[k][1], d: f[k][2]});
+    // sul campo gli aerei non compaiono: lì il numero è quello dei contrasti a terra
+    const campo = mie.filter(k => k !== 'aerei'), q = document.querySelector(`#campo .g[data-l="${l}"][data-i="${i}"]`);
+    if (q && campo.length) q.insertAdjacentHTML('beforeend', `<span class="fr-c" aria-label="${campo.map(k => F_NOME[k] + (f[k][2] > 0 ? ' in aumento' : ' in calo')).join(', ')}">${campo.map(k => (k === 'subiti' ? 'S' : k === 'fatti' ? 'F' : '') + freccia(f[k][2])).join(' ')}</span>`);
+  });
+  b.hidden = corr; if (corr) return;
+  rr.sort((x, y) => y.d - x.d || Math.abs(y.u - y.p) - Math.abs(x.u - x.p));
+  const gruppo = (d, t) => { const v = rr.filter(r => r.d === d); return v.length ? `<h3>${freccia(d)}${t}</h3>` + v.map(r => `<div class="fo"><span class="sq">${cr(A[r.l].colori)}${r.nome}</span><span class="tenue">${F_NOME[r.k]}</span><span class="da">${z(r.p)} <i>→</i> <b>${z(r.u)}</b></span></div>`).join('') : '' };
+  b.innerHTML = '<h2>Ultime 3 partite</h2>' + (rr.length ? gruppo(1, 'Più del solito') + gruppo(-1, 'Meno del solito') : '<p class="tenue">Nessuno si stacca dai suoi numeri abituali.</p>')
+    + `<details><summary>Come leggere le frecce</summary><p>La freccia compare quando la media delle ultime 3 partite da titolare è molto diversa da quella delle precedenti. Il primo numero è prima, il secondo è adesso.${vista() === 'falli' ? ' Sul campo S vuol dire falli subiti, F falli fatti.' : ''}</p><p>Dice cosa è successo di recente, non cosa succederà: nelle partite già giocate, dopo una freccia i giocatori sono tornati, in media, vicino ai loro numeri abituali.</p></details>`;
+}
+const disegnaSenzaForma = disegna; disegna = () => { disegnaSenzaForma(); disegnaForma() };
 addEventListener('hashchange', () => pagina(location.hash.slice(1)));
 pagina(location.hash.slice(1));
 
