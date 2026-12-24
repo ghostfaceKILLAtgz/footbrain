@@ -32,3 +32,14 @@ header{padding-top:env(safe-area-inset-top)}
 .come{margin-top:22px}.come p{margin:10px 0 0}
 @media(max-width:700px){.barra>button{width:25%!important;padding:0 4px!important}#n-inizio{left:0!important}#n-caldi{left:25%}#n-analisi{left:50%!important}#n-archivio{left:75%!important}}
 @media(min-width:701px){#p-caldi{max-width:760px}}
+/* Com'è andata */
+#vista-caldi{margin-bottom:18px;width:100%;max-width:420px}#vista-caldi button{flex:1}
+#leghe-esiti{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;margin-top:20px}#leghe-esiti button{flex:none;padding:0 14px}
+.conto .grande{display:flex;align-items:center;gap:14px;margin-bottom:12px}.conto .grande b{flex:none;font:700 58px/1 "Barlow Condensed","Arial Narrow",sans-serif}
+.tasso{display:grid;grid-template-columns:128px 1fr 44px;gap:10px;align-items:center;min-height:34px;font-size:15px}.tasso b{text-align:right}
+.tasso .bar{display:block;height:10px;border-radius:5px;background:#E9EDEA;overflow:hidden}.tasso .bar i{display:block;height:100%;border-radius:5px}
+.conto details{border-top:1px solid var(--linea);margin-top:12px}.conto summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}.conto ul{margin:8px 0;padding-left:20px}.conto p{margin:6px 0}
+.verd,.presi{flex:none;border-radius:8px;padding:3px 10px;font-weight:600;background:#E4E9E5}
+.verd.si{background:var(--prato);color:#fff}.verd.me{background:var(--giallo)}
+.caldo time{text-align:center;font-weight:600}
+#altre-gare{width:100%;margin-top:8px}

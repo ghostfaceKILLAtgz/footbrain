@@ -482,6 +482,42 @@ document.addEventListener('click', e => {
   if (a) { legaCaldi = a.dataset.caldi; disegnaCaldi() }
   if (b) apri(b.dataset.n);
 });
+// ==== Com'è andata: i duelli caldi confrontati con le partite giocate ====
+let vistaCaldi = 'arrivo', esiti = null, esitiDi = '', altreGare = false;
+const FATTO = {contrasti: ['vinti', 'vinti'], aerei: ['vinti', 'vinti'], falli: ['subiti', 'fatti'], corner: ['battuti'], tiri: ['tiri fatti'], tiratore: ['tiri fatti']};
+const VERD = {2: ['Preso', 'si'], 1: ['A metà', 'me'], 0: ['No', 'no']};
+function finito(x, p) {
+  const col = l => l === 'n' ? p.casa_colori : p.trasferta_colori, [t, cl] = VERD[x.e] || ['Non ha giocato', 'no'];
+  const parte = (o, i, c) => `<div class="${c}">${sq(o.nome, col(o.l))}${x.f[i] === undefined ? `<b>&nbsp;</b><span>ne concedeva ${z(o.v)} a gara</span>` : `<b>${x.f[i] ?? '–'}</b><span>${FATTO[x.tipo][i]}<br>media ${z(o.v)}</span>`}</div>`;
+  return `<div class="incrocio"><div class="cima"><span>${TIPI[x.tipo][0]}</span><span class="verd ${cl}">${t}</span></div><div class="contro">${parte(x.a, 0, 'a')}${parte(x.b, 1, 'b')}</div></div>`;
+}
+async function disegnaEsiti() {
+  if (esitiDi !== cal.letto) { esiti = null; esitiDi = cal.letto }
+  esiti ||= await dati('esiti').catch(x => { dico(x.message); return null });
+  if (!esiti) return;
+  const E = esiti, pc = (a, b) => Math.round(100 * a / b);
+  if (!E.tot) { $('esiti').innerHTML = '<div class="car"><h2>Ancora nessun risultato</h2><p>Dopo le prossime partite qui vedi quanti duelli caldi ho preso.</p></div>'; return }
+  const barra = (nome, v, c) => `<div class="tasso"><span>${nome}</span><div class="bar"><i style="width:${v}%;background:${c}"></i></div><b>${v}%</b></div>`;
+  const R = [['rosso', 'Rossi, da 90', 'var(--rosso)'], ['giallo', 'Gialli, da 80', '#D9A900'], ['altri', 'Sotto 80', '#7C8A81']].filter(([k]) => E.bande[k][1]);
+  const pp = E.partite.filter(p => legaCaldi === 'tutte' || p.lega === legaCaldi), vis = altreGare ? pp : pp.slice(0, 12); let g = '';
+  $('esiti').innerHTML = `<div class="car conto"><div class="grande"><b>${pc(E.ok, E.tot)}%</b><span>duelli presi: ${E.ok} su ${E.tot}, in ${E.gare} partite</span></div>${R.map(([k, t, c]) => barra(t, pc(...E.bande[k]), c)).join('')}${barra('Un incrocio qualsiasi', E.atteso, '#C3CCC6')}<details><summary>Quando un duello è preso</summary><p>Quando tutti e due arrivano a questi numeri, che sono circa la media di un titolare:</p><ul><li>contrasti a terra: 3 vinti a testa</li><li>duelli aerei: 2 vinti a testa</li><li>falli: almeno 1 subito e 1 fatto</li><li>chi tira di più: 2 tiri</li><li>squadre: 6 corner, 15 tiri</li></ul><p>Se ci arriva uno solo è "a metà", e non lo conto come preso. "Un incrocio qualsiasi" dice quanto spesso succede agli altri incroci dello stesso tipo, nelle stesse partite: se i caldi stanno sopra, il calore funziona.</p></details></div>
+  <div class="seg" id="leghe-esiti" role="group" aria-label="Campionato">${[{chiave: 'tutte', nome: 'Tutte'}, ...cal.leghe].map(l => `<button data-caldi="${l.chiave}" aria-pressed="${l.chiave === legaCaldi}">${l.nome}</button>`).join('')}</div>`
+    + vis.map(p => {
+      const [, m, d] = p.data.slice(0, 10).split('-').map(Number), t = `${d} ${MM[m - 1]}`, capo = t === g ? '' : `<h2 class="giornata">${t}</h2>`, v = p.duelli.filter(x => x.e !== null); g = t;
+      return `${capo}<details class="car caldo"><summary><span class="chi">${sq(p.casa, p.casa_colori)}${sq(p.trasferta, p.trasferta_colori)}</span><time>${p.ris.replace('-', '<br>')}</time><span class="presi">${v.filter(x => x.e === 2).length} su ${v.length}</span></summary>${p.duelli.map(x => finito(x, p)).join('')}</details>`;
+    }).join('') + (pp.length > vis.length ? '<button id="altre-gare">Mostra le altre partite</button>' : pp.length ? '' : '<p>Nessuna partita giocata di questo campionato, per ora.</p>');
+}
+const soloArrivo = disegnaCaldi;
+disegnaCaldi = async () => {
+  $('vista-caldi').innerHTML = [['arrivo', 'In arrivo'], ['esiti', 'Com\'è andata']].map(([k, t]) => `<button data-vista="${k}" aria-pressed="${k === vistaCaldi}">${t}</button>`).join('');
+  $('arrivo').hidden = vistaCaldi !== 'arrivo'; $('esiti').hidden = vistaCaldi !== 'esiti';
+  await (vistaCaldi === 'arrivo' ? soloArrivo() : disegnaEsiti());
+};
+document.addEventListener('click', e => {
+  const v = e.target.closest('[data-vista]');
+  if (v) { vistaCaldi = v.dataset.vista; disegnaCaldi() }
+  if (e.target.closest('#altre-gare')) { altreGare = true; disegnaEsiti() }
+});
 addEventListener('hashchange', () => pagina(location.hash.slice(1)));
 pagina(location.hash.slice(1));
 
