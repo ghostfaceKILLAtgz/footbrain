@@ -518,6 +518,26 @@ document.addEventListener('click', e => {
   if (v) { vistaCaldi = v.dataset.vista; disegnaCaldi() }
   if (e.target.closest('#altre-gare')) { altreGare = true; disegnaEsiti() }
 });
+// ==== Arbitro: solo nella scheda Duelli (Contrasti e Falli), non entra nel calore: scelta di Andre ====
+let arbitri = null, arbitriDi = '';
+const FISCHIA = {molto: ['Fischia molto', 'rov'], medio: ['Nella media', ''], poco: ['Fischia poco', 'pra'], pochi: ['Pochi dati', '']};
+const FISCHIETTO = '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 9H24V13H16.500A7 7 0 1 1 10 9Z"/><circle cx="10" cy="16" r="2.200"/><path d="M14 5V2.500M18.500 5.500L20 3.500M9.500 5.500L8 3.500"/></svg>';
+async function leggiArbitri() {
+  if (arbitriDi !== cal.letto) { arbitri = null; arbitriDi = cal.letto }
+  return arbitri ||= await dati('arbitri').catch(() => ({medie: {}, gare: {}}));
+}
+async function arbitro() {
+  const b = $('arbitro'), id = A.file;
+  b.hidden = corr || an !== 'duelli'; if (b.hidden) return;
+  const R = await leggiArbitri(); if (A.file !== id) return;
+  const a = R.gare[id], L = cal.leghe.find(l => l.giornate.some(g => g.partite.some(p => p.id === id))), M = R.medie[L?.chiave];
+  if (!a) { b.innerHTML = `<div class="riga arb">${FISCHIETTO}<div><h2>Arbitro</h2><span class="tenue">Non ancora designato. Di solito si sa qualche giorno prima.</span></div></div>`; return }
+  const [t, c] = FISCHIA[a.tipo], riga = (n, i, d) => `<tr><td>${n}</td><td><b>${a.m[i].toFixed(d).replace('.', ',')}</b></td><td>${M[i].toFixed(d).replace('.', ',')}</td></tr>`;
+  b.innerHTML = `<div class="riga arb">${FISCHIETTO}<div><h2>${a.nome}</h2><span class="tenue">Arbitro${a.n ? `, ${a.n} ${a.n === 1 ? 'partita letta' : 'partite lette'} in ${L.nome}` : ''}</span></div><span class="fis ${c}">${t}</span></div>`
+    + (a.m ? `<table><thead><tr><th>Media a gara</th><th>Arbitro</th><th>${L.nome}</th></tr></thead><tbody>${riga('Falli fischiati', 0, 1)}${riga('Gialli', 1, 1)}${riga('Rossi', 2, 2)}</tbody></table>` : '<p class="tenue">Non ho ancora letto sue partite in questo campionato.</p>')
+    + (a.tipo === 'pochi' && a.m ? '<p class="tenue">Con meno di 4 partite la media dice poco.</p>' : '');
+}
+const disegnaSenza = disegna; disegna = () => { disegnaSenza(); arbitro() };
 addEventListener('hashchange', () => pagina(location.hash.slice(1)));
 pagina(location.hash.slice(1));
 

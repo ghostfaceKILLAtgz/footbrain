@@ -43,3 +43,7 @@ header{padding-top:env(safe-area-inset-top)}
 .verd.si{background:var(--prato);color:#fff}.verd.me{background:var(--giallo)}
 .caldo time{text-align:center;font-weight:600}
 #altre-gare{width:100%;margin-top:8px}
+/* Arbitro */
+.arb{flex-wrap:nowrap;gap:12px}.arb>svg{flex:none;color:var(--prato)}.arb>div{flex:1}
+.fis{flex:none;border-radius:8px;padding:3px 10px;font-weight:600;background:#E4E9E5}.fis.rov{background:var(--rosso);color:#fff}.fis.pra{background:var(--prato);color:#fff}
+#arbitro table{margin-top:10px}#arbitro p{margin:10px 0 0}
