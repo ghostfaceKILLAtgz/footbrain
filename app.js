@@ -402,10 +402,13 @@ async function carica(id) {
 function salva() { if (!memoria.scrivi('scelta:' + A.file, {base, scelta: S})) dico('Le modifiche valgono solo finché resti in questa pagina.') }
 
 // La prima volta che apri una partita Mbappé corre e segna; un tocco salta la scena.
+const visteQui = new Set();
+const visteOra = () => { try { return [...visteQui, ...JSON.parse(sessionStorage.viste || '[]')] } catch { return [...visteQui] } };
+const segnaVista = id => { visteQui.add(id); try { sessionStorage.viste = JSON.stringify([...new Set(visteOra())]) } catch {} };
 async function apri(id) {
   if (inCorso) return;
   errore();
-  const fermo = matchMedia('(prefers-reduced-motion:reduce)').matches, viste = memoria.leggi('viste') || [];
+  const fermo = matchMedia('(prefers-reduced-motion:reduce)').matches, viste = visteOra();
   try {
     if (!fermo && !viste.includes(id)) {
       occupata(true); vai('inizio'); $('l-t').textContent = 'Fischio d\'inizio…'; $('annulla').disabled = false; corri(0);
@@ -414,7 +417,7 @@ async function apri(id) {
       const letta = carica(id); letta.catch(() => {});
       corri(.9); await pausa(2200); await letta;
       corri(1); $('l-t').innerHTML = '<b>GOL!</b> L\'analisi è pronta.'; await pausa(3400);
-      memoria.scrivi('viste', [...viste, id].slice(-200));
+      segnaVista(id);
     } else await carica(id);
     memoria.scrivi('ultima', id);
     animazione = null; occupata(false); vai('analisi');
