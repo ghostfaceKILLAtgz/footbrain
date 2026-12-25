@@ -72,3 +72,46 @@ header{padding-top:env(safe-area-inset-top)}
 .qui{font-weight:700;background:#FFF1B8;box-shadow:inset 0 -2px var(--giallo)}
 #casa .gare-n td{font-size:14px}#casa>p{margin:12px 0 0}
 .sq .dove{color:var(--tenue);font-weight:600;min-width:16px;text-align:center;flex:none}
+/* CR7: corsa più dritta, petto in fuori e ginocchia alte; tiro secco senza giro, SIUUU */
+.corsa .sette,.corsa.cr7 .uomo:not(.sette),.corsa .siuu,.salto7,.siu7{display:none}
+.corsa.cr7 .sette{display:block}
+.corsa.cr7{--k:1.12;--l:-1deg}.corsa.cr7.via{--k:1.24;--l:6deg}
+.sette .cs,.sette .po,.sette .pi,.sette .br,.sette .av{animation-duration:.42s}.sette .cs.b,.sette .po.b,.sette .pi.b,.sette .br.b,.sette .av.b{animation-delay:-.21s}.sette .corre{animation-duration:.21s}
+.sette .petto7,.sette .testa7{transform-origin:41px 64px}
+/* gol, tempi: 0-0,8 tiro in corsa (impatto 0,36); 0,8-1,55 salto e giro; poi SIUUU */
+.cr7.gol .uomo{left:calc(100% - 150px);animation:segue7 1.55s linear}
+@keyframes segue7{0%{left:calc((100% - 210px)*var(--q))}15%,25%{left:calc(100% - 210px)}52%{left:calc(100% - 190px)}100%{left:calc(100% - 150px)}}
+.cr7.gol .corre{opacity:0;transform-origin:40px 97px;animation:finoA .8s,sbilancia7 .8s ease-in-out}
+@keyframes sbilancia7{0%{transform:none}24%,45%{transform:rotate(-10deg)}66%{transform:rotate(-2deg) translateY(-11px)}100%{transform:none}}
+.cr7.gol .busto{animation:tiraB7 .8s ease-in-out both}
+@keyframes tiraB7{0%{transform:rotate(4deg)}24%{transform:rotate(-8deg)}45%{transform:rotate(10deg)}66%{transform:rotate(20deg)}100%{transform:rotate(4deg)}}
+.cr7.gol .cs.a{animation:tiraC7 .8s linear both}.cr7.gol .po.a{animation:tiraP7 .8s linear both}.cr7.gol .pi.a{animation:tiraF .8s linear both}
+@keyframes tiraC7{0%{transform:rotate(-10deg)}24%{transform:rotate(56deg)}45%{transform:rotate(-24deg)}58%{transform:rotate(-100deg)}76%{transform:rotate(-84deg)}100%{transform:rotate(-20deg)}}
+@keyframes tiraP7{0%{transform:rotate(50deg)}24%{transform:rotate(96deg)}38%{transform:rotate(54deg)}45%{transform:rotate(8deg)}70%{transform:rotate(0)}100%{transform:rotate(16deg)}}
+.cr7.gol .cs.b{animation:poggiaC .8s linear both}.cr7.gol .po.b{animation:poggiaP .8s linear both}.cr7.gol .pi.b{animation:poggiaF .8s linear both}
+.cr7.gol .br.a{animation:tiraA .8s ease-in-out both}.cr7.gol .br.b{animation:apre .8s ease-in-out both}.cr7.gol .av{animation:none;transform:rotate(-24deg)}
+.cr7.gol .salto7{display:inline;opacity:0;transform-origin:41px 97px;animation:mostraS7 .75s .8s,salto7 .75s .8s}
+@keyframes mostraS7{0%,99.9%{opacity:1}}
+@keyframes salto7{0%{transform:scale(1.06,.84);animation-timing-function:cubic-bezier(.1,.7,.4,1)}52%{transform:translateY(-15px);animation-timing-function:cubic-bezier(.6,0,.9,.4)}100%{transform:translateY(-2px)}}
+.gira7{transform-origin:41px 50px}.cr7.gol .gira7{animation:gira7 .75s .8s linear}
+@keyframes gira7{0%,14%{transform:scaleX(1)}34%{transform:scaleX(.08)}52%{transform:scaleX(1)}72%{transform:scaleX(.08)}92%,100%{transform:scaleX(1)}}
+.retro7{opacity:0}.cr7.gol .retro7{animation:retro7 .75s .8s linear}.cr7.gol .fronte7{animation:fronte7 .75s .8s linear}
+@keyframes retro7{0%,33.9%,72.1%{opacity:0}34%,72%{opacity:1}}@keyframes fronte7{0%,33.9%,72.1%,100%{opacity:1}34%,72%{opacity:0}}
+.cr7.gol .siu7{display:inline;transform-origin:41px 97px;animation:prima7 1.55s,atterra7 .4s 1.55s cubic-bezier(.2,1.4,.4,1)}
+@keyframes prima7{0%,99.9%{opacity:0}}
+@keyframes atterra7{0%{transform:scale(1.12,.8)}45%{transform:scale(.97,1.05)}100%{transform:none}}
+.cr7.gol .siu7 .petto7{animation:urla7 .16s 1.9s ease-in-out 9}
+@keyframes urla7{50%{transform:translateY(-.9px) scale(1.012)}}
+.botto7{opacity:0}.cr7.gol .botto7{animation:botto7 .5s 1.55s ease-out}
+@keyframes botto7{0%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}
+/* palla ferma, poi dritta e tremolante, senza rotazione */
+.cr7.gol .sfera{animation:volo7 .71s linear}.cr7.gol .sfera svg{animation:none}.cr7.gol .sfera:before{animation-duration:.7s}
+@keyframes volo7{0%{left:calc((100% - 210px)*var(--q) + 76px);top:80px}33%,51%{left:calc(100% - 156px);top:80px}63%{left:calc(100% - 126px);top:63px}74%{left:calc(100% - 98px);top:55px}85%{left:calc(100% - 70px);top:39px}93%{left:calc(100% - 50px);top:36px}100%{left:calc(100% - 36px);top:28px}}
+.cr7.gol .porta{animation-delay:.71s}
+.cr7.gol .scritta{animation:boato .4s .75s cubic-bezier(.2,1.6,.4,1) backwards,via7 .01s 1.55s forwards}@keyframes via7{to{opacity:0}}
+.cr7.gol .siuu{display:grid;animation:siuu7 .55s 1.57s cubic-bezier(.2,1.5,.4,1) backwards}
+@keyframes siuu7{from{transform:scale(.2) rotate(-10deg);opacity:0}}
+.cr7.gol .righe,.cr7.gol .cerchio{animation:trema7 .09s 1.57s linear 4}@keyframes trema7{50%{translate:0 2px}}
+@media(max-width:600px){.corsa .siuu{font-size:58px;padding-left:12px;-webkit-text-stroke-width:8px}}
+@media(max-width:350px){.corsa .siuu{font-size:44px;padding-left:10px;-webkit-text-stroke-width:7px}}
+.corsa.cr7{overflow:visible;clip-path:inset(-22px 0 0 round 0 0 14px 14px)} /* nel salto la testa sporge dal campo */

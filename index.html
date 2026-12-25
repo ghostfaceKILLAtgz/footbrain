@@ -56,6 +56,7 @@
     // il giocatore della barra di lettura: di profilo mentre corre, di fronte quando esulta
     for (const c of document.querySelectorAll('#corsa path[d^="M30.800 20C28.500 8"]')) metti(c.parentNode, 'translate(43.500 10.500) rotate(6) scale(-.125 .125)');
     for (const c of document.querySelectorAll('#corsa .testa')) metti(c, 'translate(41 9) rotate(-4) scale(.112)');
+    for (const c of document.querySelectorAll('#corsa [data-cappello]')) metti(c, c.dataset.cappello);
     // neve sulla fascia verde della pagina Partite
     neve(document.querySelector('header'), 26, 420);
   });

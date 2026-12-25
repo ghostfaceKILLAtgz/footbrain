@@ -411,15 +411,14 @@ async function apri(id) {
   const fermo = matchMedia('(prefers-reduced-motion:reduce)').matches, viste = visteOra();
   try {
     if (!fermo && !viste.includes(id)) {
-      occupata(true); vai('inizio'); $('l-t').textContent = 'Fischio d\'inizio…'; $('annulla').disabled = false; corri(0);
+      occupata(true); vai('inizio'); $('l-t').textContent = 'Fischio d\'inizio…'; $('annulla').disabled = false; const durata = prossimoGiocatore(); corri(0);
       let salta; const tocco = new Promise(r => salta = r), pausa = t => Promise.race([tocco, new Promise(r => setTimeout(r, t))]);
       animazione = salta;
       const letta = carica(id); letta.catch(() => {});
       corri(.9); await pausa(2200); await letta;
-      corri(1); $('l-t').innerHTML = '<b>GOL!</b> L\'analisi è pronta.'; await pausa(3400);
-      segnaVista(id);
+      corri(1); $('l-t').innerHTML = '<b>GOL!</b> L\'analisi è pronta.'; await pausa(durata);
     } else await carica(id);
-    memoria.scrivi('ultima', id);
+    segnaVista(id); memoria.scrivi('ultima', id);
     animazione = null; occupata(false); vai('analisi');
   } catch (x) { animazione = null; occupata(false); vai('inizio'); errore(x.message) }
 }
@@ -438,7 +437,10 @@ async function pagina(p) {
   if (!cal) await programma().catch(x => errore(x.message));
   if (p === 'analisi' && !A) {
     const u = memoria.leggi('ultima');
-    if (u && cal?.leghe.some(x => x.giornate.some(g => g.partite.some(q => q.analisi === u)))) await carica(u).catch(() => {});
+    if (u && cal?.leghe.some(x => x.giornate.some(g => g.partite.some(q => q.analisi === u)))) {
+      if (!visteOra().includes(u)) return apri(u);
+      await carica(u).catch(() => {});
+    }
     if (!A) { dico('Scegli prima una partita.'); location.hash = 'inizio'; p = 'inizio' }
   }
   for (const x of PP) { $('p-' + x).hidden = $('h-' + x).hidden = x !== p; x === p ? $('n-' + x).setAttribute('aria-current', 'page') : $('n-' + x).removeAttribute('aria-current') }
@@ -626,6 +628,50 @@ function falliSquadra() {
     + LL.map(l => `<details style="border-top:1px solid var(--linea);padding-top:8px;margin-top:6px"><summary>${cr(A[l].colori)}${A[l].nome}, gara per gara</summary><table><thead><tr><th>Contro</th><th>Fatti</th><th>Subiti</th><th>Cartellini</th></tr></thead>${A[l].avversari.map((g, i) => `<tr><td>${sq(g.nome, g.colori)}</td>${[0, 1].map(k => `<td>${gare[l][i] ? gare[l][i][k] : 'n.d.'}</td>`).join('')}<td class="carte">${gare[l][i] ? contaCart(gare[l][i][2], gare[l][i][3]) : 'n.d.'}</td></tr>`).join('')}</table></details>`).join('');
 }
 const disegnaSenzaFalli = disegna; disegna = () => { disegnaSenzaFalli(); falliSquadra() };
+// ==== Barra di caricamento, seconda variante: CR7 al Real Madrid (richiesta di Andre) ====
+// La corsa usa lo scheletro di Mbappé con altri colori, testa e movimenti (cr7.css); pose frontali disegnate qui.
+(() => {
+  const P = '#DDA678', PS = '#BF8759', N = '#14231B', CAP = '#24160F', ORO = '#C9A227', SCARPA = '#FF6A13';
+  const linea = (d, w, c, b = 3.4) => `<path d="${d}" stroke="${N}" stroke-width="${w + b}"/><path d="${d}" stroke="${c}" stroke-width="${w}"/>`;
+  const profilo = `<g transform="translate(6 4.500) scale(.86)" data-cappello="translate(43.500 9) rotate(6) scale(-.125 .125)"><path d="M31 18C31 8 38 4 46 4.800C53 5.600 56.500 10.500 56.300 16L59.500 21.300Q60 22.800 57.400 23.200L57.300 28Q57.300 33 51.500 33.300H44.500C36 32.500 31 27 31 18Z" fill="${P}" stroke="${N}" stroke-width="2" stroke-linejoin="round"/>
+<path d="M31.200 21C28 9.500 34 2 43.500 1.600C49 -2 58.500 -.5 60 5.500C58.500 10 53.500 11 49.500 10.400C46.500 11 45.300 12.500 45 16.500L42.500 17.500L41.700 21C38.500 20 36.600 22.500 37.200 26L35 27C32.600 25.600 31.600 23.500 31.200 21Z" fill="${CAP}" stroke="${N}" stroke-width="1" stroke-linejoin="round"/><path d="M44 5Q51 1.800 56 4.800" stroke="#5B4030" stroke-width="1.500"/>
+<ellipse cx="40" cy="22.500" rx="2.700" ry="3.600" fill="${P}" stroke="${N}" stroke-width="1.400"/><circle cx="39.800" cy="26" r="1.200" fill="#fff" stroke="${N}" stroke-width=".5"/>
+<path d="M49 14L55 12.800" stroke="${CAP}" stroke-width="2"/><ellipse cx="52.500" cy="17.600" rx="1.500" ry="2.200" fill="${N}"/><path d="M49.500 27Q53.500 28.300 56.300 26.300" stroke="${N}" stroke-width="1.500"/><path d="M45 30.500Q47 31.500 49 31.300" stroke="${PS}" stroke-width="1.200"/></g>`;
+  const viso = () => `<ellipse cx="28.500" cy="19.500" rx="2.400" ry="3.400" fill="${P}" stroke="${N}" stroke-width="1.400"/><ellipse cx="53.500" cy="19.500" rx="2.400" ry="3.400" fill="${P}" stroke="${N}" stroke-width="1.400"/><circle cx="28.300" cy="23" r="1.100" fill="#fff" stroke="${N}" stroke-width=".5"/><circle cx="53.700" cy="23" r="1.100" fill="#fff" stroke="${N}" stroke-width=".5"/>
+<path d="M29 14C29 7 34 4 41 4S53 7 53 14V21C53 27.500 50 30.500 46.500 33.200Q41 36 35.500 33.200C32 30.500 29 27.500 29 21Z" fill="${P}" stroke="${N}" stroke-width="1.900"/>
+<path d="M28.700 17C27 7 31 1.500 37.500 1C42 -2.800 52 -1.200 54 5C55 9 54 13 53.300 17L51.600 12C49 8.700 45.500 9.700 42 8.300C38 9.800 33 8.600 30.500 12.300Z" fill="${CAP}" stroke="${N}" stroke-width=".8" stroke-linejoin="round"/><path d="M38 4.500Q44 .8 50 4" stroke="#5B4030" stroke-width="1.300"/>
+<path d="M32 14.800Q35 12.600 39 15.400M50 14.800Q47 12.600 43 15.400" stroke="${CAP}" stroke-width="2"/>`
+    + `<path d="M33.500 18.600Q35.700 16.800 38 18.700M48.500 18.600Q46.300 16.800 44 18.700" stroke="${N}" stroke-width="1.600"/><path d="M35.300 23.500Q41 21.800 46.700 23.500Q47 32 41 32.200T35.300 23.500Z" fill="#7A1420" stroke="${N}" stroke-width="1.300"/><path d="M36.700 24.100Q41 22.900 45.300 24.100L44.700 26H37.300Z" fill="#fff"/><path d="M38.200 30.300Q41 28.200 43.800 30.300Q41 32.200 38.200 30.300Z" fill="#E0596A"/>`;
+  const nuca = `<ellipse cx="28.500" cy="19.500" rx="2.400" ry="3.400" fill="${P}" stroke="${N}" stroke-width="1.400"/><ellipse cx="53.500" cy="19.500" rx="2.400" ry="3.400" fill="${P}" stroke="${N}" stroke-width="1.400"/><path d="M29 15C29 7 34 4 41 4S53 7 53 15C53 25 49 33 41 33S29 25 29 15Z" fill="${P}" stroke="${N}" stroke-width="1.900"/><path d="M28.700 19C26.500 6 33 .5 41 .3S55.500 6 53.300 19C52 25 49 28 41 28S30 25 28.700 19Z" fill="${CAP}"/>`;
+  const tronco = dietro => `<path d="M36 28H46V38Q41 42 36 38Z" fill="${PS}" stroke="${N}" stroke-width="1.600"/><path d="M27.500 40Q32 36.500 36 35.800Q41 40.500 46 35.800Q50 36.500 54.500 40L51.500 63H30.500Z" fill="#fff" stroke="${N}" stroke-width="2" stroke-linejoin="round"/>`
+    + (dietro ? `<text x="41" y="45.500" text-anchor="middle" font-size="5" font-weight="700" fill="${N}" stroke="none" font-family="Barlow Condensed,Arial Narrow,sans-serif">RONALDO</text>` : `<path d="M35.800 36.200Q41 41.500 46.200 36.200" stroke="${ORO}" stroke-width="1.500"/><circle cx="48" cy="44" r="1.700" fill="${ORO}" stroke="${N}" stroke-width=".6"/>`)
+    + `<text x="41" y="${dietro ? 59.500 : 57.500}" text-anchor="middle" font-size="${dietro ? 16 : 12}" font-weight="700" fill="${N}" stroke="none" font-family="Barlow Condensed,Arial Narrow,sans-serif">7</text><path d="M31 61H51" stroke="${ORO}" stroke-width="1.600"/>`;
+  const scarpa = (x, y, v) => `<path d="M${x - 5} ${y + 5}Q${x - 5.5} ${y} ${x} ${y - .5}Q${x + 5.5} ${y} ${x + 5} ${y + 5}Z" transform="rotate(${v} ${x} ${y})" fill="${SCARPA}" stroke="${N}" stroke-width="1.700" stroke-linejoin="round"/>`;
+  const gamba = (a, g, p, v) => linea(`M${a}L${g}`, 8, P) + linea(`M${g}L${p}`, 6.600, '#fff') + scarpa(...p.split(' ').map(Number), v) + linea(`M${a}L${a.split(' ').map((q, i) => (+q * .45 + +g.split(' ')[i] * .55).toFixed(1)).join(' ')}`, 10.500, '#fff');
+  const mano = (x, y, v) => `<g transform="translate(${x} ${y}) rotate(${v})"><path d="M-2.200 0L-3 5.500M0 1L0 7M2.200 0L3 5.500" stroke="${N}" stroke-width="3.800"/><circle r="3.300" fill="${P}" stroke="${N}" stroke-width="1.500"/><path d="M-2.200 0L-3 5.500M0 1L0 7M2.200 0L3 5.500" stroke="${P}" stroke-width="2.100"/></g>`;
+  const braccio = (s, g, m, v) => mano(...m.split(' ').map(Number), v) + linea(`M${s}L${g}`, 6.200, P) + linea(`M${g}L${m}`, 5.200, P) + linea(`M${s}L${s.split(' ').map((q, i) => (+q * .5 + +g.split(' ')[i] * .5).toFixed(1)).join(' ')}`, 9, '#fff');
+  const calzoni = `<path d="M30 60H52L53 70H29Z" fill="#fff" stroke="${N}" stroke-width="2" stroke-linejoin="round"/>`;
+  const testa = (c, t = '') => `<g class="testa7"${t} data-cappello="translate(41 8) rotate(-4) scale(.112)">${c}</g>`;
+  // 1 il salto con mezzo giro: davanti, di spalle
+  const corpo = d => `${gamba('37 66', '32 77', '35 89', 14)}${gamba('45 66', '52 75', '51 88', -10)}${calzoni}${braccio('29 42', '17 33', '13 19', 172)}${braccio('53 42', '65 33', '69 19', -172)}${tronco(d)}${testa(d ? nuca : viso())}`;
+  const salto = `<g class="salto7"><g class="gira7"><g class="fronte7">${corpo()}</g><g class="retro7">${corpo(true)}</g></g></g>`;
+  // 2 SIUUU: gambe divaricate, braccia tese giù e indietro, petto in fuori
+  const siu = `<g class="siu7"><path class="botto7" d="M4 97Q-3 94 -8 88M8 91Q3 88 1 82M78 97Q85 94 90 88M74 91Q79 88 81 82" stroke="#CFE8B4" stroke-width="2.600"/>${gamba('35 66', '22 77', '14 91', 14)}${gamba('47 66', '60 77', '68 91', -14)}${calzoni}<g class="petto7">${braccio('29 42', '15 51', '3 61', 42)}${braccio('53 42', '67 51', '79 61', -42)}${tronco()}${testa(viso(), ' transform="translate(0 -1)"')}</g></g>`;
+  const c = $('corsa'), u = c.querySelector('.uomo'), v = u.cloneNode(true), s = v.querySelector('svg');
+  v.classList.add('sette');
+  v.querySelector('.esulta').remove();
+  for (const [a, b] of [['#8A5A3C', P], ['#6F452C', PS], ['#FF4F8B', SCARPA]]) for (const e of v.querySelectorAll(`[fill="${a}"],[stroke="${a}"]`)) for (const k of ['fill', 'stroke']) if (e.getAttribute(k) === a) e.setAttribute(k, b);
+  const t = v.querySelector('path[d^="M30.800 20C28.500 8"]').parentNode; t.insertAdjacentHTML('afterend', profilo); t.remove();
+  s.insertAdjacentHTML('beforeend', salto + siu);
+  u.after(v);
+  c.querySelector('.scritta').insertAdjacentHTML('afterend', '<b class="scritta siuu" aria-hidden="true">SIUUU!</b>');
+})();
+// Una volta uno, una volta l'altro, anche tra un'apertura dell'app e la successiva.
+function prossimoGiocatore() {
+  const sette = memoria.leggi('giocatore') !== 'cr7';
+  memoria.scrivi('giocatore', sette ? 'cr7' : 'mbappe'); $('corsa').classList.toggle('cr7', sette);
+  return sette ? 3900 : 3400; // quanto dura il gol con l'esultanza
+}
 addEventListener('hashchange', () => pagina(location.hash.slice(1)));
 pagina(location.hash.slice(1));
 
