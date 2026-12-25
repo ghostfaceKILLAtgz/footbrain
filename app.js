@@ -596,12 +596,14 @@ async function disegnaCasa() {
 const disegnaSenzaCasa = disegna; disegna = () => { disegnaSenzaCasa(); disegnaCasa() };
 // ==== Falli di squadra: in Duelli, tra l'arbitro e i duelli, stessa impostazione di Tiri e Corner (richiesta di Andre) ====
 // La somma dei giocatori di ogni gara coincide con l'archivio completo: vedi tool/verifica-falli.js.
+// cartellini di squadra in una gara: numero e colore, il rosso solo se c'è
+const contaCart = (g, r) => g === null ? 'n.d.' : !g && !r ? '0' : [[g, 'kg', g === 1 ? 'giallo' : 'gialli'], [r, 'kr', r === 1 ? 'rosso' : 'rossi']].filter(([n]) => n).map(([n, c, t]) => `<span class="nc" aria-label="${n} ${t}">${n}<span class="k ${c}"></span></span>`).join('');
 let falliDi = null; // si ridisegna solo cambiando partita, così le gare aperte restano aperte
 function falliSquadra() {
   const b = $('falli-sq'); b.hidden = corr || an !== 'duelli'; if (b.hidden || falliDi === A) return; falliDi = A;
   const gare = Object.fromEntries(LL.map(l => {
     const G = A[l].giocatori.map(g => Calcolo.conta(g.g).gare);
-    return [l, A[l].avversari.map((_, i) => { const x = G.map(g => g[i]).filter(Array.isArray); return x.length ? [4, 5].map(k => x.reduce((s, r) => s + (r[k] || 0), 0)) : null })];
+    return [l, A[l].avversari.map((_, i) => { const x = G.map(g => g[i]).filter(Array.isArray); return x.length ? [4, 5, 6, 7].map(k => k > 5 && x.every(r => r[k] === null || r[k] === undefined) ? null : x.reduce((s, r) => s + (r[k] || 0), 0)) : null })];
   }));
   const o = l => gare[l].filter(Boolean), m = (l, i) => o(l).reduce((s, g) => s + g[i], 0) / o(l).length;
   if (LL.every(l => !o(l).length)) { b.hidden = true; return }
@@ -610,7 +612,7 @@ function falliSquadra() {
   b.innerHTML = `<h2>I falli di squadra</h2><div class="riga" style="justify-content:space-between;margin-top:12px">${sq(A.n.nome, A.n.colori)}<span class="tenue">media a gara</span>${sq(A.c.nome, A.c.colori)}</div>`
     + V.map((t, i) => `<div class="num"><b>${z(m('n', i))}</b><span>${t}</span><b>${z(m('c', i))}</b><div class="due"><div class="bar sx">${barra('n', i)}</div><div class="bar">${barra('c', i)}</div></div></div>`).join('')
     + (LL.some(l => o(l).length < A[l].avversari.length) ? `<div class="cf"><b>${o('n').length} su ${A.n.avversari.length}</b><span>Gare con il dato</span><b>${o('c').length} su ${A.c.avversari.length}</b></div>` : '')
-    + LL.map(l => `<details style="border-top:1px solid var(--linea);padding-top:8px;margin-top:6px"><summary>${cr(A[l].colori)}${A[l].nome}, gara per gara</summary><table><thead><tr><th>Contro</th><th>Fatti</th><th>Subiti</th></tr></thead>${A[l].avversari.map((g, i) => `<tr><td>${sq(g.nome, g.colori)}</td>${[0, 1].map(k => `<td>${gare[l][i] ? gare[l][i][k] : 'n.d.'}</td>`).join('')}</tr>`).join('')}</table></details>`).join('');
+    + LL.map(l => `<details style="border-top:1px solid var(--linea);padding-top:8px;margin-top:6px"><summary>${cr(A[l].colori)}${A[l].nome}, gara per gara</summary><table><thead><tr><th>Contro</th><th>Fatti</th><th>Subiti</th><th>Cartellini</th></tr></thead>${A[l].avversari.map((g, i) => `<tr><td>${sq(g.nome, g.colori)}</td>${[0, 1].map(k => `<td>${gare[l][i] ? gare[l][i][k] : 'n.d.'}</td>`).join('')}<td class="carte">${gare[l][i] ? contaCart(gare[l][i][2], gare[l][i][3]) : 'n.d.'}</td></tr>`).join('')}</table></details>`).join('');
 }
 const disegnaSenzaFalli = disegna; disegna = () => { disegnaSenzaFalli(); falliSquadra() };
 addEventListener('hashchange', () => pagina(location.hash.slice(1)));

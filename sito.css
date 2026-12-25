@@ -13,6 +13,8 @@ header{padding-top:env(safe-area-inset-top)}
 @media(max-width:560px){.cla tbody td.forma{grid-row:1;justify-self:end;text-align:right!important;padding:0!important;margin-right:calc((100% - 154px)/14)}.cla tbody td.forma{display:flex;gap:4px}.cla tbody td.forma i,.cla tbody td.forma i:first-child{margin:0;flex:none}.cla tbody td:nth-child(2):not(:last-child){padding-right:calc(130px + (100% - 154px)/14)}}
 @media(max-width:380px){.cla tbody td.forma{gap:3px;margin-right:calc((100% - 126px)/14)}.cla tbody td.forma i{width:18px;height:18px;font-size:11px}.cla tbody td:nth-child(2):not(:last-child){padding-right:calc(106px + (100% - 126px)/14)}}
 @media(max-width:345px){.cla tbody td.forma{grid-row:3;padding:2px 0 6px!important}.cla tbody td:nth-child(2):not(:last-child){padding-right:0}}
+/* Falli di squadra: cartellini gara per gara */
+#falli-sq .carte{white-space:nowrap}.nc{display:inline-flex;align-items:center;gap:4px}.nc+.nc{margin-left:8px}.nc .k{margin:0}
 /* sezione Caldi */
 #leghe-caldi{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}#leghe-caldi button{flex:none;padding:0 14px}
 #caldi-top h2{margin:22px 0 12px}#caldi-top .car{padding-block:4px}
