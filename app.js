@@ -677,11 +677,62 @@ const disegnaSenzaFalli = disegna; disegna = () => { disegnaSenzaFalli(); falliS
   u.after(v);
   c.querySelector('.scritta').insertAdjacentHTML('afterend', '<b class="scritta siuu" aria-hidden="true">SIUUU!</b>');
 })();
-// Una volta uno, una volta l'altro, anche tra un'apertura dell'app e la successiva.
+// chi tocca a turno: prossimoGiocatore() in pwa/yamal/yamal-ui.js
+// ==== Barra di caricamento, terza variante: Lamine Yamal al Barcellona (richiesta di Andre), capelli biondi, si mette la corona ====
+// La corsa usa lo scheletro di Mbappé con altri colori e testa; tira di sinistro (yamal.css). Nell'esultanza le braccia hanno
+// spalla e gomito snodati: larghe, su con la corona, giù sulla testa.
+(() => {
+  const P = '#B27A50', PS = '#8F5B38', N = '#14231B', BLU = '#1D3F94', ROSSO = '#A8123E', ORO = '#F7DE3A', BIONDO = '#F3D272', RADICE = '#5A4023', SCARPA = '#8C6BD1';
+  const linea = (d, w, c, b = 3.4) => `<path d="${d}" stroke="${N}" stroke-width="${w + b}"/><path d="${d}" stroke="${c}" stroke-width="${w}"/>`;
+  const ricci = l => l.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${BIONDO}" stroke="${N}" stroke-width="1.800"/>`).join('') + l.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${BIONDO}"/>`).join('') + l.map(([x, y, r]) => `<path d="M${x - r * .5} ${y + r * .1}Q${x - r * .1} ${y - r * .7} ${x + r * .5} ${y - r * .1}" stroke="#C99A3C" stroke-width="1"/>`).join('');
+  const maglia = (d, id) => `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${BLU}"/><g clip-path="url(#${id})"><path d="M32 30V66M41 30V66M50 30V66" stroke="${ROSSO}" stroke-width="4.600" stroke-linecap="butt"/></g><path d="${d}" stroke="${N}" stroke-width="2" stroke-linejoin="round"/>`;
+  const profilo = `<g transform="translate(6 4.500) scale(.86)" data-cappello="translate(43.500 7) rotate(6) scale(-.125 .125)"><path d="M31 18C31 7 39 3.500 46 4.500C54 5.500 57.500 11 57 17L59.500 21.500Q60 23 57.500 23.400L57 28.500Q56 32 50 32H43C35 32 31 27 31 18Z" fill="${P}" stroke="${N}" stroke-width="2" stroke-linejoin="round"/>
+<path d="M31 21C29.500 14 31 9 35 7L46 9L45 16.500L42 17.500L41.500 21.500C38 20.500 36 23.500 37 27L34.600 28C32.200 26 31.300 24 31 21Z" fill="${RADICE}"/>${ricci([[33.500, 9.500, 3.600], [38, 5.500, 4], [44, 3, 4.200], [50.500, 3.800, 4], [55.300, 7.600, 3.400], [49, 8.500, 3.200], [42, 8.500, 3.500], [36.500, 11.500, 3]])}
+<ellipse cx="40" cy="22.500" rx="2.700" ry="3.600" fill="${P}" stroke="${N}" stroke-width="1.400"/><path d="M49.500 14L54.500 13.600" stroke="${RADICE}" stroke-width="1.700"/><ellipse cx="52.500" cy="17.800" rx="1.500" ry="2.200" fill="${N}"/><path d="M48.500 25.500Q53 29.300 56.300 25Z" fill="#fff" stroke="${N}" stroke-width="1.300" stroke-linejoin="round"/></g>`;
+  const testa = `<g class="testa10"><ellipse cx="28.500" cy="19.500" rx="2.400" ry="3.400" fill="${P}" stroke="${N}" stroke-width="1.400"/><ellipse cx="53.500" cy="19.500" rx="2.400" ry="3.400" fill="${P}" stroke="${N}" stroke-width="1.400"/>
+<path d="M29 15C29 7 34 4 41 4S53 7 53 15C53 25 49 33.500 41 33.500S29 25 29 15Z" fill="${P}" stroke="${N}" stroke-width="1.900"/><path d="M28.700 17C28 9 31 5 35 4H47C51 5 54 9 53.300 17L51.600 11H30.400Z" fill="${RADICE}"/>
+${ricci([[30.800, 7.500, 3.300], [51.200, 7.500, 3.300], [34, 2.800, 3.800], [48, 2.800, 3.800], [41, .8, 4.200], [36.500, 7.600, 3.300], [45.500, 7.600, 3.300], [41, 6.800, 3.300]])}
+<path d="M32.500 15Q35 13.200 38.500 14.800M49.500 15Q47 13.200 43.500 14.800" stroke="${RADICE}" stroke-width="1.600"/><path d="M33.300 18.500Q35.500 15.400 37.900 18.500Q35.500 21 33.300 18.500ZM44.100 18.500Q46.500 15.400 48.700 18.500Q46.500 21 44.100 18.500Z" fill="#fff" stroke="${N}" stroke-width=".9"/><circle cx="35.700" cy="18.400" r="1.150" fill="${N}"/><circle cx="46.300" cy="18.400" r="1.150" fill="${N}"/>
+<path d="M39 22.700Q41 24.200 43 22.700" stroke="${PS}" stroke-width="1.500"/><path d="M35.500 25.600Q41 27.200 46.500 25.600Q45.500 30.600 41 30.600T35.500 25.600Z" fill="#fff" stroke="${N}" stroke-width="1.200" stroke-linejoin="round"/></g>`;
+  const T = 'M29 39Q33 36 36.500 35.500Q41 40.500 45.500 35.500Q49 36 53 39L51.500 63H30.500Z';
+  const busto = `<path d="M34.500 66L33 90M47.500 66L49 90" stroke="${N}" stroke-width="11"/><path d="M34.500 66L33 90M47.500 66L49 90" stroke="${P}" stroke-width="7.600"/>${linea('M33.500 82L33 91', 6.400, BLU)}${linea('M48.500 82L49 91', 6.400, BLU)}<path d="M28 97Q27.500 92 33 91.500Q38.500 92 38 97ZM44 97Q43.500 92 49 91.500Q54.500 92 54 97Z" fill="${SCARPA}" stroke="${N}" stroke-width="1.700"/><path d="M30 60H52L53.500 74H42.500L41 68L39.500 74H28.500Z" fill="${BLU}" stroke="${N}" stroke-width="2" stroke-linejoin="round"/><path d="M29.700 72.300H38.800M43.200 72.300H52.300" stroke="${ROSSO}" stroke-width="1.500" stroke-linecap="butt"/>
+<path d="M36.500 28H45.500V37Q41 41 36.500 37Z" fill="${PS}" stroke="${N}" stroke-width="1.600"/>${maglia(T, 'mg10')}<path d="M36.300 36Q41 41.500 45.700 36" stroke="${ORO}" stroke-width="1.500"/><text class="num10" x="41" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="${ORO}" stroke="${N}" stroke-width="1.600" paint-order="stroke" font-family="Barlow Condensed,Arial Narrow,sans-serif">10</text>`;
+  const manica = (s, g) => linea(`M${s}L${s.split(' ').map((q, i) => (+q * .5 + +g.split(' ')[i] * .5).toFixed(1)).join(' ')}`, 9, BLU);
+  // Avambraccio con la mano, origine al polso. Prima tutti i contorni e poi i riempimenti: braccio, palmo e dita restano un pezzo solo.
+  const LUCE = '#CB9468', UNGHIA = '#EBC3A2';
+  const arto = (g, p, pezzi, segni) => { // g gomito, p polso [x, y, rotazione della mano]
+    const [a, b] = g, [x, y, r] = p, l = Math.hypot(x - a, y - b), u = (b - y) / l, w = (x - a) / l, q = (k, d) => `${(k ? x : a) + u * d} ${(k ? y : b) + w * d}`;
+    const av = `M${q(0, 3.500)}L${q(1, 2.700)}L${q(1, -2.700)}L${q(0, -3.500)}Z`, t = `translate(${x} ${y}) rotate(${r}) scale(.84)`;
+    const strato = (c, e) => `<path d="${av}" fill="${c}" stroke="${c}" stroke-width="${e + .6}" stroke-linejoin="round"/><circle cx="${a}" cy="${b}" r="${3.700 + e / 2}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${2.700 + e / 2}" fill="${c}"/><g transform="${t}">${pezzi.map(([d, h]) => h ? `<path d="${d}" stroke="${c}" stroke-width="${h + e * 1.15}" stroke-linejoin="round"/>` : `<path d="${d}" fill="${c}" stroke="${c}" stroke-width="${e * 1.15 || .4}" stroke-linejoin="round"/>`).join('')}</g>`;
+    return strato(N, 2.700) + strato(P, 0) + `<g transform="${t}">${segni}</g>`;
+  };
+  const unghia = (x, y, r, w = 1.500) => `<rect x="${-w / 2}" y="-1.100" width="${w}" height="2.300" rx=".7" transform="translate(${x} ${y}) rotate(${r})" fill="${UNGHIA}"/>`;
+  const riga = (d, c = PS, w = .8) => `<path d="${d}" stroke="${c}" stroke-width="${w}"/>`;
+  const PALMO = 'M-2.700 1C-3.200 -2 -4.600 -4 -4.600 -7Q-4.400 -9.500 -2 -10H2.500Q5 -9.600 5 -7C5 -4 3.100 -2 2.700 1Z';
+  const avambraccio = arto([12, 31], [22.500, 12.500, 16], [[PALMO], ['M-3 -8Q-3.800 -13.500 -1 -17.500', 2.700], ['M-.5 -9Q-.6 -15 2.200 -18.800', 2.900], ['M2 -9Q2.500 -14 5.400 -17.200', 2.900], ['M3.900 -7.500Q5.200 -11.500 8.200 -13.800', 2.700], ['M2.300 -2.800Q6.500 -3 9.600 -6.300', 3.100]],
+    unghia(-1.300, -17, 32, 1.300) + unghia(1.800, -18.200, 34) + unghia(5, -16.700, 40) + unghia(7.700, -13.400, 50, 1.300) + riga('M-4.500 -12.700L-2.100 -12.300M-1.600 -13.800L1 -13.400M1.700 -13.300L4.200 -12.500M6.300 -5.300L5.300 -3')
+    + riga('M-2.600 -8.200L-2 -5.200M-.3 -8.700L0 -5.600M2 -8.500L1.900 -5.600', LUCE, .9));
+  const braccio = `<g class="omero10">${linea('M30 42L12 31', 6, P)}<g class="gomito10">${avambraccio}</g><path d="M22 37L12 31" stroke="${P}" stroke-width="6"/>${manica('30 42', '12 31')}</g>`;
+  const punta = [[27.500, -8.500], [41, -11.500], [54.500, -8.500]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="#FFE98A" stroke="${N}" stroke-width="1.300"/>`).join('');
+  const corona = `<g class="corona10"><path d="M29.800 4L27.500 -8L34.500 -2.500L41 -11L47.500 -2.500L54.500 -8L52.200 4Q41 7.200 29.800 4Z" fill="#F6B92B" stroke="${N}" stroke-width="1.900" stroke-linejoin="round"/><path d="M29.700 1Q41 4 52.300 1" stroke="#C98A12" stroke-width="1"/><path d="M30.200 -4.800L31.300 .2M41 -7.500L38 -2.500" stroke="#FFE98A" stroke-width="1.400"/>${punta}<circle cx="41" cy="-1.800" r="1.700" fill="#D3203F" stroke="${N}" stroke-width=".8"/><circle cx="33.700" cy=".2" r="1.200" fill="#2B57C8" stroke="${N}" stroke-width=".7"/><circle cx="48.300" cy=".2" r="1.200" fill="#2B57C8" stroke="${N}" stroke-width=".7"/></g>`;
+  const stella = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path class="luce10" d="M0 -5Q.7 -.7 5 0Q.7 .7 0 5Q-.7 .7 -5 0Q-.7 -.7 0 -5Z" fill="#FFF3B0" stroke="${N}" stroke-width=".9" stroke-linejoin="round"/></g>`;
+  const pose = `<g class="yam">${busto}${testa}<g class="capp10"><g data-cappello="translate(41 5) rotate(-4) scale(.112)"></g></g>${corona}${braccio}<g transform="translate(82 0) scale(-1 1)">${braccio}</g>${stella(15, -4, 1)}${stella(68, -7, 1.200)}${stella(74, 6, .7)}</g>`;
+  const c = $('corsa'), u = c.querySelector('.uomo'), v = u.cloneNode(true), s = v.querySelector('svg');
+  v.classList.add('dieci');
+  v.querySelector('.esulta').remove();
+  const t = v.querySelector('path[d^="M30.800 20C28.500 8"]').parentNode, posto = document.createElementNS('http://www.w3.org/2000/svg', 'g'); t.replaceWith(posto);
+  const m = v.querySelector('path[d^="M33.500 37Q40"]'); m.insertAdjacentHTML('afterend', maglia(m.getAttribute('d'), 'mc10')); m.remove();
+  for (const [a, b] of [['#8A5A3C', P], ['#6F452C', PS], ['#FF4F8B', SCARPA], ['#fff', BLU], ['#C9A227', ORO]]) for (const e of v.querySelectorAll(`[fill="${a}"],[stroke="${a}"]`)) for (const k of ['fill', 'stroke']) if (e.getAttribute(k) === a) e.setAttribute(k, b);
+  posto.insertAdjacentHTML('beforeend', profilo);
+  s.insertAdjacentHTML('beforeend', pose);
+  u.after(v);
+})();
+// A turno, anche tra un'apertura dell'app e la successiva. Il numero è quanto dura il gol con l'esultanza.
 function prossimoGiocatore() {
-  const sette = memoria.leggi('giocatore') !== 'cr7';
-  memoria.scrivi('giocatore', sette ? 'cr7' : 'mbappe'); $('corsa').classList.toggle('cr7', sette);
-  return sette ? 3900 : 3400; // quanto dura il gol con l'esultanza
+  const giro = [['mbappe', 3400], ['cr7', 3900], ['yamal', 4000]], ora = giro[(giro.findIndex(g => g[0] === memoria.leggi('giocatore')) + 1) % 3];
+  memoria.scrivi('giocatore', ora[0]);
+  for (const [g] of giro) $('corsa').classList.toggle(g, g === ora[0]);
+  return ora[1];
 }
 // ==== Tackle vinti e tentati nella vista Contrasti: scheda del giocatore, dettaglio del duello e confronto (richiesta di Andre) ====
 // Voce a parte: i contrasti a terra sono tutti i duelli, i tackle solo gli interventi per togliere il pallone. Non entrano nel calore.
