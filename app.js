@@ -196,7 +196,7 @@ function numeri(subiti) {
   if (LL.every(l => !o(l).length)) return h + (A.versione >= 2 ? '<p>Diretta.it non mostra questi dati per le partite lette.</p>' : '<p>Questa analisi è della versione precedente, che non leggeva tiri, corner e cartellini. Con una nuova lettura si completa.</p><button class="primo" data-rileggi>Completa l\'analisi</button>');
   const barra = (l, i) => `<i style="width:${(m(l, i) || 0) / max * 100}%;background:${tinte[l]}${subiti ? ';opacity:.55' : ''}"></i>`;
   return `${h}<div class="riga" style="justify-content:space-between;margin-top:12px">${sq(A.n.nome, A.n.colori)}<span class="tenue">media a gara</span>${sq(A.c.nome, A.c.colori)}</div>`
-    + V.map((t, i) => `<div class="num${i ? ' p' : ''}"><b>${z(m('n', i))}</b><span>${t}${subiti && !i ? ' subiti' : ''}</span><b>${z(m('c', i))}</b><div class="due"><div class="bar sx">${barra('n', i)}</div><div class="bar">${barra('c', i)}</div></div></div>`).join('')
+    + V.map((t, i) => `<div class="num${i ? ' p' : ''}"><b>${z(m('n', i))}</b><span>${t}${subiti && !i ? ' subiti' : ''}</span><b>${z(m('c', i))}</b>${posti(k + i)}<div class="due"><div class="bar sx">${barra('n', i)}</div><div class="bar">${barra('c', i)}</div></div></div>`).join('') + notaPosti()
     + (LL.some(l => o(l).length < A[l].avversari.length) ? `<div class="cf"><b>${o('n').length} su ${A.n.avversari.length}</b><span>Gare con il dato</span><b>${o('c').length} su ${A.c.avversari.length}</b></div>` : '')
     + LL.map(l => `<details style="border-top:1px solid var(--linea);padding-top:8px;margin-top:6px"><summary>${cr(A[l].colori)}${A[l].nome}, gara per gara</summary><table><thead><tr><th>Contro</th>${(tir ? ['Tiri', 'In porta'] : ['Totali', '1° t.', '2° t.']).map(t => `<th>${t}</th>`).join('')}</tr></thead>${A[l].avversari.map(g => `<tr><td>${sq(g.nome, g.colori)}</td>${V.map((_, i) => `<td>${g[k] ? g[k][i] : 'n.d.'}</td>`).join('')}</tr>`).join('')}</table></details>`).join('');
 }
@@ -448,6 +448,17 @@ async function pagina(p) {
   if (p === 'archivio') await archivio().catch(x => dico(x.message));
   if (p === 'inizio' && cal) disegnaProgramma();
 }
+// ==== Posizione nel proprio campionato per ogni statistica di squadra (richiesta di Andre): 1ª = valore più alto, anche per i subiti ====
+let POS = {}, posLette = '';
+const caricaSenzaPos = carica;
+carica = async id => {
+  // se il file non si legge l'analisi si apre lo stesso, senza posizioni
+  const p = posLette === cal.letto ? null : dati('posizioni').then(x => { POS = x; posLette = cal.letto }).catch(() => {});
+  await caricaSenzaPos(id); await p;
+};
+const postoDi = (l, k) => { const c = POS[A[l].campionato], n = c?.pos[A[l].nome]?.[k]; return n ? `${n}ª<span> su ${c.squadre}</span>` : '' };
+const posti = k => { const [n, c] = LL.map(l => postoDi(l, k)); return n || c ? `<em class="posto">${n}</em><em class="posto dx">${c}</em>` : '' };
+const notaPosti = () => LL.some(l => POS[A[l].campionato]?.pos[A[l].nome]) ? '<p class="tenue nota-posti">Sotto ogni numero la posizione nel campionato, sulle ultime 10 partite: 1ª è chi ha il valore più alto, anche per i subiti.</p>' : '';
 // ==== sezione Caldi: per ogni partita i cinque incroci più forti ====
 PP.splice(1, 0, 'caldi');
 let caldi = null, caldiDi = '', legaCaldi = 'tutte';
@@ -616,7 +627,7 @@ async function disegnaCasa() {
   if (gg.length) s.insertAdjacentHTML('beforeend', `<table class="casa-g"><thead><tr><th>Media a gara</th><th>In casa (${n(true)})</th><th>Fuori (${n(false)})</th></tr></thead><tbody>${K.map(([t, i]) => `<tr><td>${t}</td>${[true, false].map(c => `<td${lati[sel.l] === c ? ' class="qui"' : ''}>${z(mediaCasa(gg.filter(x => x[1] === c), x => x[0][i]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
 }
 const disegnaSenzaCasa = disegna; disegna = () => { disegnaSenzaCasa(); disegnaCasa() };
-// ==== Falli di squadra: in Duelli, tra l'arbitro e i duelli, stessa impostazione di Tiri e Corner (richiesta di Andre) ====
+// ==== Contrasti e falli di squadra: in Duelli, tra l'arbitro e i duelli, stessa impostazione di Tiri e Corner (richiesta di Andre) ====
 // La somma dei giocatori di ogni gara coincide con l'archivio completo: vedi tool/verifica-falli.js.
 // cartellini di squadra in una gara: numero e colore, il rosso solo se c'è
 const contaCart = (g, r) => g === null ? 'n.d.' : !g && !r ? '0' : [[g, 'kg', g === 1 ? 'giallo' : 'gialli'], [r, 'kr', r === 1 ? 'rosso' : 'rossi']].filter(([n]) => n).map(([n, c, t]) => `<span class="nc" aria-label="${n} ${t}">${n}<span class="k ${c}"></span></span>`).join('');
@@ -625,16 +636,18 @@ function falliSquadra() {
   const b = $('falli-sq'); b.hidden = corr || an !== 'duelli'; if (b.hidden || falliDi === A) return; falliDi = A;
   const gare = Object.fromEntries(LL.map(l => {
     const G = A[l].giocatori.map(g => Calcolo.conta(g.g).gare);
-    return [l, A[l].avversari.map((_, i) => { const x = G.map(g => g[i]).filter(Array.isArray); return x.length ? [4, 5, 6, 7].map(k => k > 5 && x.every(r => r[k] === null || r[k] === undefined) ? null : x.reduce((s, r) => s + (r[k] || 0), 0)) : null })];
+    return [l, A[l].avversari.map((_, i) => { const x = G.map(g => g[i]).filter(Array.isArray); return x.length ? [4, 5, 6, 7, 0, 1].map(k => x.every(r => r[k] === null || r[k] === undefined) ? null : x.reduce((s, r) => s + (r[k] || 0), 0)) : null })];
   }));
-  const o = l => gare[l].filter(Boolean), m = (l, i) => o(l).reduce((s, g) => s + g[i], 0) / o(l).length;
+  const o = l => gare[l].filter(Boolean), m = (l, i) => { const x = o(l).map(g => g[i]).filter(y => y !== null); return x.reduce((s, y) => s + y, 0) / x.length };
+  const conFalli = l => o(l).filter(g => g[0] !== null).length;
   if (LL.every(l => !o(l).length)) { b.hidden = true; return }
-  const V = ['Falli fatti', 'Falli subiti'], max = Math.max(.1, ...LL.flatMap(l => [0, 1].map(i => m(l, i) || 0)));
-  const barra = (l, i) => `<i style="width:${(m(l, i) || 0) / max * 100}%;background:${tinte[l]}${i ? ';opacity:.55' : ''}"></i>`;
-  b.innerHTML = `<h2>I falli di squadra</h2><div class="riga" style="justify-content:space-between;margin-top:12px">${sq(A.n.nome, A.n.colori)}<span class="tenue">media a gara</span>${sq(A.c.nome, A.c.colori)}</div>`
-    + V.map((t, i) => `<div class="num"><b>${z(m('n', i))}</b><span>${t}</span><b>${z(m('c', i))}</b><div class="due"><div class="bar sx">${barra('n', i)}</div><div class="bar">${barra('c', i)}</div></div></div>`).join('')
-    + (LL.some(l => o(l).length < A[l].avversari.length) ? `<div class="cf"><b>${o('n').length} su ${A.n.avversari.length}</b><span>Gare con il dato</span><b>${o('c').length} su ${A.c.avversari.length}</b></div>` : '')
-    + LL.map(l => `<details style="border-top:1px solid var(--linea);padding-top:8px;margin-top:6px"><summary>${cr(A[l].colori)}${A[l].nome}, gara per gara</summary><table><thead><tr><th>Contro</th><th>Fatti</th><th>Subiti</th><th>Cartellini</th></tr></thead>${A[l].avversari.map((g, i) => `<tr><td>${sq(g.nome, g.colori)}</td>${[0, 1].map(k => `<td>${gare[l][i] ? gare[l][i][k] : 'n.d.'}</td>`).join('')}<td class="carte">${gare[l][i] ? contaCart(gare[l][i][2], gare[l][i][3]) : 'n.d.'}</td></tr>`).join('')}</table></details>`).join('');
+  // colonna della gara, voce delle posizioni, nome; contrasti e falli hanno ognuno la propria scala
+  const V = [[[4, 'terra0', 'Contrasti a terra<br>vinti'], [5, 'terra1', 'Contrasti a terra<br>tentati']], [[0, 'falli0', 'Falli fatti'], [1, 'falli1', 'Falli subiti']]];
+  const riga = (K, [i, k, t], sec) => { const max = Math.max(.1, ...LL.flatMap(l => K.map(x => m(l, x[0]) || 0))), barra = l => `<i style="width:${(m(l, i) || 0) / max * 100}%;background:${tinte[l]}${sec ? ';opacity:.55' : ''}"></i>`; return `<div class="num"><b>${z(m('n', i))}</b><span>${t}</span><b>${z(m('c', i))}</b>${posti(k)}<div class="due"><div class="bar sx">${barra('n')}</div><div class="bar">${barra('c')}</div></div></div>` };
+  b.innerHTML = `<h2>Contrasti e falli di squadra</h2><div class="riga" style="justify-content:space-between;margin-top:12px">${sq(A.n.nome, A.n.colori)}<span class="tenue">media a gara</span>${sq(A.c.nome, A.c.colori)}</div>`
+    + V.map(K => K.map((x, n) => riga(K, x, n)).join('')).join('') + notaPosti()
+    + (LL.some(l => conFalli(l) < A[l].avversari.length) ? `<div class="cf"><b>${conFalli('n')} su ${A.n.avversari.length}</b><span>Gare con i falli</span><b>${conFalli('c')} su ${A.c.avversari.length}</b></div>` : '')
+    + LL.map(l => `<details style="border-top:1px solid var(--linea);padding-top:8px;margin-top:6px"><summary>${cr(A[l].colori)}${A[l].nome}, falli gara per gara</summary><table><thead><tr><th>Contro</th><th>Fatti</th><th>Subiti</th><th>Cartellini</th></tr></thead>${A[l].avversari.map((g, i) => `<tr><td>${sq(g.nome, g.colori)}</td>${[0, 1].map(k => `<td>${gare[l][i]?.[k] ?? 'n.d.'}</td>`).join('')}<td class="carte">${gare[l][i] ? contaCart(gare[l][i][2], gare[l][i][3]) : 'n.d.'}</td></tr>`).join('')}</table></details>`).join('');
 }
 const disegnaSenzaFalli = disegna; disegna = () => { disegnaSenzaFalli(); falliSquadra() };
 // ==== Barra di caricamento, seconda variante: CR7 al Real Madrid (richiesta di Andre), con la maglia viola della finale 2017 contro la Juve ====

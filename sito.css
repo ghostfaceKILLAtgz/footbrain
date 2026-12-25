@@ -150,3 +150,6 @@ header{padding-top:env(safe-area-inset-top)}
 @media(max-width:430px){#giocatore table:not(.casa-g) :is(th,td):not(:first-child):has(~.tk),#giocatore .tk{padding-left:4px;padding-right:4px}}
 @media(max-width:375px){#giocatore table:has(.tk):not(.casa-g) .sq{gap:6px;font-size:15px}#giocatore table:has(.tk):not(.casa-g) :is(td,th):first-child{padding-left:0;overflow-wrap:anywhere}}
 @media(max-width:345px){#giocatore td .sq{white-space:normal;overflow-wrap:anywhere;gap:5px;font-size:14px}}
+.num .posto{grid-row:2;grid-column:1;font:600 16px/1.2 Barlow,sans-serif;color:var(--ink);white-space:nowrap}.num .posto.dx{grid-column:3;text-align:right}
+.num .posto span{color:var(--tenue);font-weight:400}.nota-posti{margin:2px 0 12px}
+@media(max-width:345px){#falli-sq .num{column-gap:8px}}
