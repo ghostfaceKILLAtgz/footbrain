@@ -459,6 +459,34 @@ carica = async id => {
 const postoDi = (l, k) => { const c = POS[A[l].campionato], n = c?.pos[A[l].nome]?.[k]; return n ? `${n}ª<span> su ${c.squadre}</span>` : '' };
 const posti = k => { const [n, c] = LL.map(l => postoDi(l, k)); return n || c ? `<em class="posto">${n}</em><em class="posto dx">${c}</em>` : '' };
 const notaPosti = () => LL.some(l => POS[A[l].campionato]?.pos[A[l].nome]) ? '<p class="tenue nota-posti">Sotto ogni numero la posizione nel campionato, sulle ultime 10 partite: 1ª è chi ha il valore più alto, anche per i subiti.</p>' : '';
+// ==== Classifica: chiusa mostra le due squadre, con un tocco si apre quella intera e si richiude (richiesta di Andre). Dati: tool/classifiche.js ====
+let TAB = {}, tabLetta = '', claAperta = '';
+const caricaSenzaTab = carica;
+carica = async id => {
+  // se il file non si legge resta la scheda con le due squadre
+  const p = tabLetta === cal.letto ? null : dati('classifiche').then(x => { TAB = x; tabLetta = cal.letto }).catch(() => {});
+  await caricaSenzaTab(id); await p;
+  for (const l of LL) { const r = rigaDi(l); if (r && r.giocate >= (A[l].classifica?.giocate || 0)) A[l].classifica = r }
+};
+const rigaDi = l => TAB[A[l].campionato]?.righe.find(r => A[l].url?.includes('/' + r.id + '/'));
+const ZONE = [[/Champions League/, 'z1', 'Champions League'], [/Europa League/, 'z2', 'Europa League'], [/Conference League/, 'z3', 'Conference League'], [/^Promozione/, 'z1', 'Promozione'], [/Play ?Off: /, 'z2', 'Playoff'], [/Play ?Out|Spareggio|Play ?Off Promozione/, 'z4', 'Spareggio salvezza'], [/^Retrocessione/, 'z5', 'Retrocessione']];
+const zonaDi = r => ZONE.find(z => z[0].test(r.zona || ''));
+const classificaDue = classifica;
+classifica = () => {
+  classificaDue();
+  const b = $('classifica'), T = TAB[A.n.campionato], h = b.querySelector('h2'); b.classList.remove('apribile'); if (corr || !h || !T || !LL.some(rigaDi)) return;
+  const su = claAperta === A.file; b.classList.toggle('apribile', !su);
+  const tasto = `<button type="button" class="cla-tasto" aria-expanded="${su}"><h2>Classifica</h2><span>${su ? 'Chiudi' : 'Vedi tutta'}</span></button>`;
+  if (!su) { h.outerHTML = tasto; return }
+  const mie = LL.map(l => rigaDi(l)?.id), V = ['punti', 'giocate', 'vinte', 'pari', 'perse', 'gf', 'gs'], zone = [...new Map(T.righe.map(zonaDi).filter(Boolean).map(z => [z[2], z])).values()];
+  b.innerHTML = tasto + `<table class="intera"><thead><tr><th></th><th></th>${[['Pt', 'Punti'], ['G', 'Giocate'], ['V', 'Vinte'], ['N', 'Pari'], ['P', 'Perse'], ['GF', 'Gol fatti'], ['GS', 'Gol subiti']].map(([a, t]) => `<th><abbr title="${t}">${a}</abbr></th>`).join('')}</tr></thead><tbody>${T.righe.map(r => `<tr${mie.includes(r.id) ? ' class="mia"' : ''}><td class="posiz ${zonaDi(r)?.[1] || ''}"${r.zona ? ` title="${r.zona}"` : ''}>${r.pos}</td><td${r.nome.length > 13 ? ` class="lungo${r.nome.length > 14 ? ' stretto' : ''}"` : ''}>${sq(r.nome, r.colori)}</td>${V.map((k, i) => `<td>${i ? r[k] : `<b>${r[k]}</b>`}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="zone tenue">${zone.map(z => `<span class="${z[1]}">${z[2]}</span>`).join('')}</p><button type="button" class="cla-chiudi">Chiudi la classifica</button>`;
+};
+$('classifica').addEventListener('click', e => {
+  const b = $('classifica'), su = claAperta === A?.file;
+  if (!e.target.closest('.cla-tasto,.cla-chiudi') && (su || !b.classList.contains('apribile'))) return;
+  claAperta = su ? '' : A.file; classifica(); if (!e.detail) b.querySelector('.cla-tasto')?.focus({preventScroll: true}); // da tastiera
+  if (su && b.getBoundingClientRect().top < 0) b.scrollIntoView({block: 'start'}); // chiudendo dal fondo si torna alla scheda
+});
 // ==== sezione Caldi: per ogni partita i cinque incroci più forti ====
 PP.splice(1, 0, 'caldi');
 let caldi = null, caldiDi = '', legaCaldi = 'tutte';

@@ -153,3 +153,15 @@ header{padding-top:env(safe-area-inset-top)}
 .num .posto{grid-row:2;grid-column:1;font:600 16px/1.2 Barlow,sans-serif;color:var(--ink);white-space:nowrap}.num .posto.dx{grid-column:3;text-align:right}
 .num .posto span{color:var(--tenue);font-weight:400}.nota-posti{margin:2px 0 12px}
 @media(max-width:345px){#falli-sq .num{column-gap:8px}}
+#classifica.apribile{cursor:pointer}#classifica{scroll-margin-top:12px}
+.cla-tasto{display:flex;width:100%;min-height:44px;margin:-8px 0;padding:0;border:0;background:none;color:inherit;font:inherit;align-items:center;justify-content:space-between;text-align:left;cursor:pointer}
+.cla-tasto span{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--verde,#2B7038)}.cla-tasto span:after{content:"";width:9px;height:9px;margin-top:-5px;border:solid;border-width:0 2.500px 2.500px 0;transform:rotate(45deg)}.cla-tasto[aria-expanded=true] span:after{margin-top:5px;transform:rotate(225deg)}
+.intera{width:100%;table-layout:fixed;margin-top:8px;border-collapse:collapse;font-size:15px}.intera th,.intera td{padding:7px 0;text-align:center;border-top:1px solid var(--linea)}.intera thead th{border:0;font-weight:500;color:var(--tenue)}.intera abbr{text-decoration:none}
+.intera th:first-child{width:30px}.intera th:nth-child(n+3){width:25px}.intera th:nth-child(n+5):nth-child(-n+7){width:22px}.intera th:nth-child(2),.intera td:nth-child(2){text-align:left}
+.intera .sq{display:flex;align-items:center;line-height:1.15}.intera .lungo{font-size:13.500px}
+.intera td.posiz{text-align:left;padding-left:8px;font-weight:600;box-shadow:inset 4px 0 0 var(--z,transparent)}.intera .mia td{background:#FFF3C4;font-weight:600}
+.z1{--z:#1F6FD6}.z2{--z:#E8821A}.z3{--z:#16A394}.z4{--z:#B58A00}.z5{--z:#D3242F}
+.zone{display:flex;flex-wrap:wrap;gap:4px 16px;margin:12px 0}.zone span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px;background:var(--z)}
+.cla-chiudi{width:100%}
+@media(max-width:345px){.intera{font-size:14px}.intera th:first-child{width:26px}.intera th:nth-child(n+3){width:21px}.intera th:nth-child(n+5):nth-child(-n+7){width:19px}.intera .lungo{font-size:12.500px}.intera .sq svg,.intera .sq .cr{display:none}}
+@media(max-width:370px){.intera .stretto{font-size:11.500px;letter-spacing:-.2px}}
