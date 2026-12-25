@@ -628,10 +628,10 @@ function falliSquadra() {
     + LL.map(l => `<details style="border-top:1px solid var(--linea);padding-top:8px;margin-top:6px"><summary>${cr(A[l].colori)}${A[l].nome}, gara per gara</summary><table><thead><tr><th>Contro</th><th>Fatti</th><th>Subiti</th><th>Cartellini</th></tr></thead>${A[l].avversari.map((g, i) => `<tr><td>${sq(g.nome, g.colori)}</td>${[0, 1].map(k => `<td>${gare[l][i] ? gare[l][i][k] : 'n.d.'}</td>`).join('')}<td class="carte">${gare[l][i] ? contaCart(gare[l][i][2], gare[l][i][3]) : 'n.d.'}</td></tr>`).join('')}</table></details>`).join('');
 }
 const disegnaSenzaFalli = disegna; disegna = () => { disegnaSenzaFalli(); falliSquadra() };
-// ==== Barra di caricamento, seconda variante: CR7 al Real Madrid (richiesta di Andre) ====
+// ==== Barra di caricamento, seconda variante: CR7 al Real Madrid (richiesta di Andre), con la maglia viola della finale 2017 contro la Juve ====
 // La corsa usa lo scheletro di Mbappé con altri colori, testa e movimenti (cr7.css); pose frontali disegnate qui.
 (() => {
-  const P = '#DDA678', PS = '#BF8759', N = '#14231B', CAP = '#24160F', ORO = '#C9A227', SCARPA = '#FF6A13';
+  const P = '#DDA678', PS = '#BF8759', N = '#14231B', CAP = '#24160F', VIOLA = '#6A42AE', BIANCO = '#fff', SCARPA = '#FF6A13';
   const linea = (d, w, c, b = 3.4) => `<path d="${d}" stroke="${N}" stroke-width="${w + b}"/><path d="${d}" stroke="${c}" stroke-width="${w}"/>`;
   const profilo = `<g transform="translate(6 4.500) scale(.86)" data-cappello="translate(43.500 9) rotate(6) scale(-.125 .125)"><path d="M31 18C31 8 38 4 46 4.800C53 5.600 56.500 10.500 56.300 16L59.500 21.300Q60 22.800 57.400 23.200L57.300 28Q57.300 33 51.500 33.300H44.500C36 32.500 31 27 31 18Z" fill="${P}" stroke="${N}" stroke-width="2" stroke-linejoin="round"/>
 <path d="M31.200 21C28 9.500 34 2 43.500 1.600C49 -2 58.500 -.5 60 5.500C58.500 10 53.500 11 49.500 10.400C46.500 11 45.300 12.500 45 16.500L42.500 17.500L41.700 21C38.500 20 36.600 22.500 37.200 26L35 27C32.600 25.600 31.600 23.500 31.200 21Z" fill="${CAP}" stroke="${N}" stroke-width="1" stroke-linejoin="round"/><path d="M44 5Q51 1.800 56 4.800" stroke="#5B4030" stroke-width="1.500"/>
@@ -643,14 +643,14 @@ const disegnaSenzaFalli = disegna; disegna = () => { disegnaSenzaFalli(); falliS
 <path d="M32 14.800Q35 12.600 39 15.400M50 14.800Q47 12.600 43 15.400" stroke="${CAP}" stroke-width="2"/>`
     + `<path d="M33.500 18.600Q35.700 16.800 38 18.700M48.500 18.600Q46.300 16.800 44 18.700" stroke="${N}" stroke-width="1.600"/><path d="M35.300 23.500Q41 21.800 46.700 23.500Q47 32 41 32.200T35.300 23.500Z" fill="#7A1420" stroke="${N}" stroke-width="1.300"/><path d="M36.700 24.100Q41 22.900 45.300 24.100L44.700 26H37.300Z" fill="#fff"/><path d="M38.200 30.300Q41 28.200 43.800 30.300Q41 32.200 38.200 30.300Z" fill="#E0596A"/>`;
   const nuca = `<ellipse cx="28.500" cy="19.500" rx="2.400" ry="3.400" fill="${P}" stroke="${N}" stroke-width="1.400"/><ellipse cx="53.500" cy="19.500" rx="2.400" ry="3.400" fill="${P}" stroke="${N}" stroke-width="1.400"/><path d="M29 15C29 7 34 4 41 4S53 7 53 15C53 25 49 33 41 33S29 25 29 15Z" fill="${P}" stroke="${N}" stroke-width="1.900"/><path d="M28.700 19C26.500 6 33 .5 41 .3S55.500 6 53.300 19C52 25 49 28 41 28S30 25 28.700 19Z" fill="${CAP}"/>`;
-  const tronco = dietro => `<path d="M36 28H46V38Q41 42 36 38Z" fill="${PS}" stroke="${N}" stroke-width="1.600"/><path d="M27.500 40Q32 36.500 36 35.800Q41 40.500 46 35.800Q50 36.500 54.500 40L51.500 63H30.500Z" fill="#fff" stroke="${N}" stroke-width="2" stroke-linejoin="round"/>`
-    + (dietro ? `<text x="41" y="45.500" text-anchor="middle" font-size="5" font-weight="700" fill="${N}" stroke="none" font-family="Barlow Condensed,Arial Narrow,sans-serif">RONALDO</text>` : `<path d="M35.800 36.200Q41 41.500 46.200 36.200" stroke="${ORO}" stroke-width="1.500"/><circle cx="48" cy="44" r="1.700" fill="${ORO}" stroke="${N}" stroke-width=".6"/>`)
-    + `<text x="41" y="${dietro ? 59.500 : 57.500}" text-anchor="middle" font-size="${dietro ? 16 : 12}" font-weight="700" fill="${N}" stroke="none" font-family="Barlow Condensed,Arial Narrow,sans-serif">7</text><path d="M31 61H51" stroke="${ORO}" stroke-width="1.600"/>`;
+  const tronco = dietro => `<path d="M36 28H46V38Q41 42 36 38Z" fill="${PS}" stroke="${N}" stroke-width="1.600"/><path d="M27.500 40Q32 36.500 36 35.800Q41 40.500 46 35.800Q50 36.500 54.500 40L51.500 63H30.500Z" fill="${VIOLA}" stroke="${N}" stroke-width="2" stroke-linejoin="round"/>`
+    + (dietro ? `<text x="41" y="45.500" text-anchor="middle" font-size="5" font-weight="700" fill="${BIANCO}" stroke="none" font-family="Barlow Condensed,Arial Narrow,sans-serif">RONALDO</text>` : `<path d="M35.800 36.200Q41 41.500 46.200 36.200" stroke="${BIANCO}" stroke-width="1.500"/><circle cx="48" cy="44" r="1.700" fill="${BIANCO}" stroke="${N}" stroke-width=".6"/>`)
+    + `<text x="41" y="${dietro ? 59.500 : 57.500}" text-anchor="middle" font-size="${dietro ? 16 : 12}" font-weight="700" fill="${BIANCO}" stroke="none" font-family="Barlow Condensed,Arial Narrow,sans-serif">7</text><path d="M31 61H51" stroke="${BIANCO}" stroke-width="1.600"/>`;
   const scarpa = (x, y, v) => `<path d="M${x - 5} ${y + 5}Q${x - 5.5} ${y} ${x} ${y - .5}Q${x + 5.5} ${y} ${x + 5} ${y + 5}Z" transform="rotate(${v} ${x} ${y})" fill="${SCARPA}" stroke="${N}" stroke-width="1.700" stroke-linejoin="round"/>`;
-  const gamba = (a, g, p, v) => linea(`M${a}L${g}`, 8, P) + linea(`M${g}L${p}`, 6.600, '#fff') + scarpa(...p.split(' ').map(Number), v) + linea(`M${a}L${a.split(' ').map((q, i) => (+q * .45 + +g.split(' ')[i] * .55).toFixed(1)).join(' ')}`, 10.500, '#fff');
+  const gamba = (a, g, p, v) => linea(`M${a}L${g}`, 8, P) + linea(`M${g}L${p}`, 6.600, VIOLA) + scarpa(...p.split(' ').map(Number), v) + linea(`M${a}L${a.split(' ').map((q, i) => (+q * .45 + +g.split(' ')[i] * .55).toFixed(1)).join(' ')}`, 10.500, VIOLA);
   const mano = (x, y, v) => `<g transform="translate(${x} ${y}) rotate(${v})"><path d="M-2.200 0L-3 5.500M0 1L0 7M2.200 0L3 5.500" stroke="${N}" stroke-width="3.800"/><circle r="3.300" fill="${P}" stroke="${N}" stroke-width="1.500"/><path d="M-2.200 0L-3 5.500M0 1L0 7M2.200 0L3 5.500" stroke="${P}" stroke-width="2.100"/></g>`;
-  const braccio = (s, g, m, v) => mano(...m.split(' ').map(Number), v) + linea(`M${s}L${g}`, 6.200, P) + linea(`M${g}L${m}`, 5.200, P) + linea(`M${s}L${s.split(' ').map((q, i) => (+q * .5 + +g.split(' ')[i] * .5).toFixed(1)).join(' ')}`, 9, '#fff');
-  const calzoni = `<path d="M30 60H52L53 70H29Z" fill="#fff" stroke="${N}" stroke-width="2" stroke-linejoin="round"/>`;
+  const braccio = (s, g, m, v) => mano(...m.split(' ').map(Number), v) + linea(`M${s}L${g}`, 6.200, P) + linea(`M${g}L${m}`, 5.200, P) + linea(`M${s}L${s.split(' ').map((q, i) => (+q * .5 + +g.split(' ')[i] * .5).toFixed(1)).join(' ')}`, 9, VIOLA);
+  const calzoni = `<path d="M30 60H52L53 70H29Z" fill="${VIOLA}" stroke="${N}" stroke-width="2" stroke-linejoin="round"/>`;
   const testa = (c, t = '') => `<g class="testa7"${t} data-cappello="translate(41 8) rotate(-4) scale(.112)">${c}</g>`;
   // 1 il salto con mezzo giro: davanti, di spalle
   const corpo = d => `${gamba('37 66', '32 77', '35 89', 14)}${gamba('45 66', '52 75', '51 88', -10)}${calzoni}${braccio('29 42', '17 33', '13 19', 172)}${braccio('53 42', '65 33', '69 19', -172)}${tronco(d)}${testa(d ? nuca : viso())}`;
@@ -660,8 +660,10 @@ const disegnaSenzaFalli = disegna; disegna = () => { disegnaSenzaFalli(); falliS
   const c = $('corsa'), u = c.querySelector('.uomo'), v = u.cloneNode(true), s = v.querySelector('svg');
   v.classList.add('sette');
   v.querySelector('.esulta').remove();
-  for (const [a, b] of [['#8A5A3C', P], ['#6F452C', PS], ['#FF4F8B', SCARPA]]) for (const e of v.querySelectorAll(`[fill="${a}"],[stroke="${a}"]`)) for (const k of ['fill', 'stroke']) if (e.getAttribute(k) === a) e.setAttribute(k, b);
-  const t = v.querySelector('path[d^="M30.800 20C28.500 8"]').parentNode; t.insertAdjacentHTML('afterend', profilo); t.remove();
+  // prima via la testa di Mbappé, poi i colori: così il viola non tocca occhi e denti
+  const t = v.querySelector('path[d^="M30.800 20C28.500 8"]').parentNode, posto = document.createElementNS('http://www.w3.org/2000/svg', 'g'); t.replaceWith(posto);
+  for (const [a, b] of [['#8A5A3C', P], ['#6F452C', PS], ['#FF4F8B', SCARPA], ['#fff', VIOLA], ['#C9A227', BIANCO]]) for (const e of v.querySelectorAll(`[fill="${a}"],[stroke="${a}"]`)) for (const k of ['fill', 'stroke']) if (e.getAttribute(k) === a) e.setAttribute(k, b);
+  posto.insertAdjacentHTML('beforeend', profilo);
   s.insertAdjacentHTML('beforeend', salto + siu);
   u.after(v);
   c.querySelector('.scritta').insertAdjacentHTML('afterend', '<b class="scritta siuu" aria-hidden="true">SIUUU!</b>');
