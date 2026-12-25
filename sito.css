@@ -115,3 +115,8 @@ header{padding-top:env(safe-area-inset-top)}
 @media(max-width:600px){.corsa .siuu{font-size:58px;padding-left:12px;-webkit-text-stroke-width:8px}}
 @media(max-width:350px){.corsa .siuu{font-size:44px;padding-left:10px;-webkit-text-stroke-width:7px}}
 .corsa.cr7{overflow:visible;clip-path:inset(-22px 0 0 round 0 0 14px 14px)} /* nel salto la testa sporge dal campo */
+/* Tackle */
+.nota-tk{margin:12px 0 0}
+@media(max-width:430px){#giocatore table:not(.casa-g) :is(th,td):not(:first-child):has(~.tk),#giocatore .tk{padding-left:4px;padding-right:4px}}
+@media(max-width:375px){#giocatore table:has(.tk):not(.casa-g) .sq{gap:6px;font-size:15px}#giocatore table:has(.tk):not(.casa-g) :is(td,th):first-child{padding-left:0;overflow-wrap:anywhere}}
+@media(max-width:345px){#giocatore td .sq{white-space:normal;overflow-wrap:anywhere;gap:5px;font-size:14px}}

@@ -674,6 +674,35 @@ function prossimoGiocatore() {
   memoria.scrivi('giocatore', sette ? 'cr7' : 'mbappe'); $('corsa').classList.toggle('cr7', sette);
   return sette ? 3900 : 3400; // quanto dura il gol con l'esultanza
 }
+// ==== Tackle vinti e tentati nella vista Contrasti: scheda del giocatore, dettaglio del duello e confronto (richiesta di Andre) ====
+// Voce a parte: i contrasti a terra sono tutti i duelli, i tackle solo gli interventi per togliere il pallone. Non entrano nel calore.
+let tackleLetti = {}, tackleDi = '';
+const caricaSenzaTackle = carica;
+carica = async id => {
+  await caricaSenzaTackle(id);
+  if (tackleDi !== cal.letto) { tackleLetti = {}; tackleDi = cal.letto }
+  const an0 = A, k = cal.leghe.find(x => x.giornate.some(g => g.partite.some(p => p.id === id)))?.chiave;
+  const T = await (tackleLetti[k] ||= dati('tackle-' + k).catch(() => { delete tackleLetti[k]; return {} }));
+  // null = non ha giocato, undefined = dato non letto
+  for (const l of LL) { const P = an0[l].avversari.map(v => T[v.url?.split('mid=')[1]]); for (const g of an0[l].giocatori) g.tk = Calcolo.conta(g.g).gare.map((m, i) => !Array.isArray(m) || m[0] === null ? null : P[i] && (P[i][g.id] || [0, 0])) }
+};
+const sommaTackle = g => { const v = (g.tk || []).filter(Boolean), s = i => v.reduce((t, x) => t + x[i], 0); return {n: v.length, v: s(0), t: s(1)} };
+const rigaTackle = (a, b) => { const su = g => { const x = sommaTackle(g); return x.n ? `${x.v} su ${x.t}` : 'n.d.' }; return `<div class="cf tk"><b>${su(a)}</b><span>Tackle vinti</span><b>${su(b)}</b></div>` };
+const mettiRiga = (d, a, b) => { if (d && a && b && !d.querySelector('.tk')) d.children[1]?.insertAdjacentHTML('afterend', rigaTackle(a, b)) }; // dopo terra e aerei
+function tackle() {
+  if (corr || an !== 'duelli' || sub !== 'contrasti') return;
+  if (duo) mettiRiga(document.querySelector('.duello[aria-expanded=true] + .det'), M.n.get(duo[0]), M.c.get(duo[1]));
+  const s = $('giocatore'); if (s.hidden || !sel || s.querySelector('.tk')) return;
+  const g = M[sel.l].get(S[sel.l].undici[sel.i]); if (!g.tk) return;
+  const x = sommaTackle(g), [testata, media, tutto, ...gare] = s.querySelector('table').rows, metti = (riga, h) => riga?.insertAdjacentHTML('beforeend', `<td class="tk">${h}</td>`);
+  testata.insertAdjacentHTML('beforeend', '<th class="tk">Tackle</th>');
+  metti(media, x.n ? z(x.v / x.n) : '–'); metti(tutto, x.n ? `${x.v}/${x.t}` : '–');
+  gare.forEach((q, i) => metti(q, g.tk[i] ? g.tk[i].join('/') : g.tk[i] === null ? '–' : 'n.d.'));
+  s.querySelector('.casa-g tbody')?.insertAdjacentHTML('beforeend', `<tr><td>Tackle</td>${[true, false].map(k => `<td${lati[sel.l] === k ? ' class="qui"' : ''}>${z(mediaCasa(g.tk.filter((y, i) => y && A[sel.l].avversari[i].casa === k), y => y[0]))}</td>`).join('')}</tr>`);
+  s.insertAdjacentHTML('beforeend', '<p class="tenue nota-tk">Tackle: gli interventi per togliere il pallone, vinti e tentati. A terra e Aerei sono invece tutti i duelli, anche dribbling e palle contese.</p>');
+}
+const disegnaSenzaTackle = disegna; disegna = () => { disegnaSenzaTackle(); tackle() };
+const confrontoSenzaTackle = confronto; confronto = () => { confrontoSenzaTackle(); const [a, b] = scelti(); if (!$('confronto').hidden && a && b) mettiRiga($('confronto').querySelector('.det'), a.g, b.g) };
 addEventListener('hashchange', () => pagina(location.hash.slice(1)));
 pagina(location.hash.slice(1));
 
