@@ -38,6 +38,9 @@ header{padding-top:env(safe-area-inset-top)}
 .come{margin-top:22px}.come p{margin:10px 0 0}
 @media(max-width:700px){.barra>button{width:25%!important;padding:0 4px!important}#n-inizio{left:0!important}#n-caldi{left:25%}#n-analisi{left:50%!important}#n-archivio{left:75%!important}}
 @media(min-width:701px){#p-caldi{max-width:760px}}
+/* Partite da cartellini */
+.dacart .cf{display:grid;grid-template-columns:minmax(0,1fr) 44px 86px;align-items:center;gap:8px;text-align:left}.dacart .cf b,.dacart .cf .tenue{text-align:right}.dacart .cf .tenue{font-size:14px;white-space:nowrap}
+.badge-k{flex:none}#caldi-top h2 .k,.badge-k .k{width:12px;height:17px}
 /* Com'è andata */
 #vista-caldi{margin-bottom:18px;width:100%;max-width:420px}#vista-caldi button{flex:1}
 #leghe-esiti{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;margin-top:20px}#leghe-esiti button{flex:none;padding:0 14px}

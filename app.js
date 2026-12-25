@@ -459,20 +459,28 @@ function incrocio(x, p, conPartita) {
   const g = x.b.gialli >= 2 ? `<p class="tenue">${x.b.nome} ha preso ${x.b.gialli} gialli nelle ultime partite lette.</p>` : '';
   return `<div class="incrocio">${conPartita ? `<button class="di" data-n="${p.id}">${p.casa} - ${p.trasferta}, ${quando(p.data).replace('<br>', ' alle ')}</button>` : ''}<div class="cima"><span>${t}</span>${gradi(x.calore)}</div><div class="contro">${parte(x.a, va, 'a')}${parte(x.b, vb, 'b')}</div>${g}</div>`;
 }
+// partita da cartellini: le due squadre e l'arbitro sopra la media (dati in arbitri.json, campo k)
+const CARTE = '<span class="k kg"></span>';
+function cartellini(p, a, titolo) {
+  const k = a.k, r = (t, v, m) => `<div class="cf"><span>${t}</span><b>${z(v)}</b><span class="tenue">media ${z(m)}</span></div>`;
+  return `<div class="incrocio dacart">${titolo ? `<button class="di" data-n="${p.id}">${p.casa} - ${p.trasferta}, ${quando(p.data).replace('<br>', ' alle ')}</button>` : `<div class="cima"><span>${CARTE} Partita da cartellini</span></div>`}${r(sq(p.casa, p.casa_colori), k.n, k.l)}${r(sq(p.trasferta, p.trasferta_colori), k.c, k.l)}${r('Arbitro ' + a.nome, k.r, k.rl)}</div>`;
+}
+const daCart = (PG, AR) => { const v = PG.filter(p => AR[p.id]?.k); return v.length ? `<h2>${CARTE} Partite da cartellini</h2><div class="car">${v.map(p => cartellini(p, AR[p.id], true)).join('')}</div>` : '' };
 async function disegnaCaldi() {
   if (caldiDi !== cal.letto) { caldi = null; caldiDi = cal.letto }
   caldi ||= await dati('caldi').catch(x => { dico(x.message); return null });
   if (!caldi) return;
+  const AR = (await leggiArbitri()).gare;
   const PG = cal.leghe.filter(l => legaCaldi === 'tutte' || l.chiave === legaCaldi).flatMap(l => l.giornate.flatMap(g => g.partite)).filter(p => caldi[p.id]?.length && !passata(p)).sort((a, b) => a.quando - b.quando);
   $('leghe-caldi').innerHTML = [{chiave: 'tutte', nome: 'Tutte'}, ...cal.leghe].map(l => `<button data-caldi="${l.chiave}" aria-pressed="${l.chiave === legaCaldi}">${l.nome}</button>`).join('');
   // il più caldo di ogni partita, poi i primi cinque
   const top = PG.map(p => ({p, x: caldi[p.id][0]})).sort((a, b) => b.x.calore - a.x.calore || a.x.a.p + a.x.b.p - b.x.a.p - b.x.b.p).slice(0, 5);
-  $('caldi-top').innerHTML = top.length ? `<h2>I 5 più caldi in arrivo</h2><div class="car">${top.map(({p, x}) => incrocio(x, p, true)).join('')}</div>` : '<p>I duelli delle prossime partite arrivano con il prossimo aggiornamento.</p>';
+  $('caldi-top').innerHTML = top.length ? `<h2>I 5 più caldi in arrivo</h2><div class="car">${top.map(({p, x}) => incrocio(x, p, true)).join('')}</div>` + daCart(PG, AR) : '<p>I duelli delle prossime partite arrivano con il prossimo aggiornamento.</p>';
   let g = '';
   $('caldi-gare').innerHTML = PG.map(p => {
     const [a, m, d] = p.data.slice(0, 10).split('-').map(Number), t = `${['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'][new Date(a, m - 1, d).getDay()]} ${d} ${MM[m - 1]}`, capo = t === g ? '' : `<h2 class="giornata">${t[0].toUpperCase() + t.slice(1)}</h2>`;
     g = t;
-    return `${capo}<details class="car caldo" id="caldo-${p.id}"><summary><span class="chi">${sq(p.casa, p.casa_colori)}${sq(p.trasferta, p.trasferta_colori)}</span><time>${p.data.slice(11)}</time>${gradi(caldi[p.id][0].calore)}</summary>${caldi[p.id].map(x => incrocio(x, p)).join('')}<button class="tutta" data-n="${p.id}">Apri l'analisi della partita</button></details>`;
+    return `${capo}<details class="car caldo" id="caldo-${p.id}"><summary><span class="chi">${sq(p.casa, p.casa_colori)}${sq(p.trasferta, p.trasferta_colori)}</span>${AR[p.id]?.k ? `<span class="badge-k" title="Partita da cartellini" aria-label="Partita da cartellini">${CARTE}</span>` : ''}<time>${p.data.slice(11)}</time>${gradi(caldi[p.id][0].calore)}</summary>${AR[p.id]?.k ? cartellini(p, AR[p.id]) : ''}${caldi[p.id].map(x => incrocio(x, p)).join('')}<button class="tutta" data-n="${p.id}">Apri l'analisi della partita</button></details>`;
   }).join('');
 }
 const paginaPrima = pagina;
