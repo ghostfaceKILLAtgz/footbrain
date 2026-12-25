@@ -519,12 +519,20 @@ document.addEventListener('click', e => {
   if (e.target.closest('#altre-gare')) { altreGare = true; disegnaEsiti() }
 });
 // ==== Arbitro: solo nella scheda Duelli (Contrasti e Falli), non entra nel calore: scelta di Andre ====
-let arbitri = null, arbitriDi = '';
+let arbitri = null, arbitriDi = '', ultimeAperte = false;
 const FISCHIA = {molto: ['Fischia molto', 'rov'], medio: ['Nella media', ''], poco: ['Fischia poco', 'pra'], pochi: ['Pochi dati', '']};
 const FISCHIETTO = '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 9H24V13H16.500A7 7 0 1 1 10 9Z"/><circle cx="10" cy="16" r="2.200"/><path d="M14 5V2.500M18.500 5.500L20 3.500M9.500 5.500L8 3.500"/></svg>';
 async function leggiArbitri() {
   if (arbitriDi !== cal.letto) { arbitri = null; arbitriDi = cal.letto }
   return arbitri ||= await dati('arbitri').catch(() => ({medie: {}, gare: {}}));
+}
+// ultime 5 partite lette, di qualunque campionato: si aprono toccando la riga e restano aperte cambiando vista
+function ultimeArbitro(u) {
+  if (!u?.length) return '';
+  const m = i => (u.reduce((s, x) => s + x.r[i], 0) / u.length).toFixed(1).replace('.', ','), g = d => +d.slice(8, 10) + '/' + +d.slice(5, 7);
+  return `<details${ultimeAperte ? ' open' : ''}><summary>${u.length === 1 ? 'La sua ultima partita' : `Le sue ultime ${u.length} partite`}</summary><table class="ult"><thead><tr><th>Partita</th><th>Falli</th><th>Gialli</th><th>Rossi</th></tr></thead><tbody>`
+    + `<tr class="m"><td>Media</td>${[0, 1, 2].map(i => `<td>${m(i)}</td>`).join('')}</tr>`
+    + u.map(x => `<tr><td>${x.c}-${x.t}<small>${g(x.d)}, ${x.l}</small></td>${x.r.map(n => `<td>${n}</td>`).join('')}</tr>`).join('') + '</tbody></table></details>';
 }
 async function arbitro() {
   const b = $('arbitro'), id = A.file;
@@ -535,7 +543,8 @@ async function arbitro() {
   const [t, c] = FISCHIA[a.tipo], riga = (n, i, d) => `<tr><td>${n}</td><td><b>${a.m[i].toFixed(d).replace('.', ',')}</b></td><td>${M[i].toFixed(d).replace('.', ',')}</td></tr>`;
   b.innerHTML = `<div class="riga arb">${FISCHIETTO}<div><h2>${a.nome}</h2><span class="tenue">Arbitro${a.n ? `, ${a.n} ${a.n === 1 ? 'partita letta' : 'partite lette'} in ${L.nome}` : ''}</span></div><span class="fis ${c}">${t}</span></div>`
     + (a.m ? `<table><thead><tr><th>Media a gara</th><th>Arbitro</th><th>${L.nome}</th></tr></thead><tbody>${riga('Falli fischiati', 0, 1)}${riga('Gialli', 1, 1)}${riga('Rossi', 2, 2)}</tbody></table>` : '<p class="tenue">Non ho ancora letto sue partite in questo campionato.</p>')
-    + (a.tipo === 'pochi' && a.m ? '<p class="tenue">Con meno di 4 partite la media dice poco.</p>' : '');
+    + (a.tipo === 'pochi' && a.m ? '<p class="tenue">Con meno di 4 partite la media dice poco.</p>' : '') + ultimeArbitro(a.u);
+  const d = b.querySelector('details'); if (d) d.ontoggle = () => { ultimeAperte = d.open };
 }
 const disegnaSenza = disegna; disegna = () => { disegnaSenza(); arbitro() };
 // ==== In forma: chi nelle ultime 3 da titolare si è staccato dai suoi numeri. Solo informazione, non entra nel calore ====

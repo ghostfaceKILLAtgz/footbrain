@@ -47,6 +47,8 @@ header{padding-top:env(safe-area-inset-top)}
 .arb{flex-wrap:nowrap;gap:12px}.arb>svg{flex:none;color:var(--prato)}.arb>div{flex:1}
 .fis{flex:none;border-radius:8px;padding:3px 10px;font-weight:600;background:#E4E9E5}.fis.rov{background:var(--rosso);color:#fff}.fis.pra{background:var(--prato);color:#fff}
 #arbitro table{margin-top:10px}#arbitro p{margin:10px 0 0}
+#arbitro details{border-top:1px solid var(--linea);margin-top:12px}#arbitro summary{min-height:44px}
+#arbitro .ult{margin-top:0}#arbitro .ult small{display:block;color:var(--tenue);font-size:13px}
 /* In forma */
 .fr{flex:none;vertical-align:-1px}
 .fr-c{position:absolute;right:calc(50% + 7px);top:-2px;background:#fff;color:#0D3322;border-radius:9px;padding:0 4px;font-size:12px;line-height:16px;font-weight:600;box-shadow:0 0 0 1.5px #276B33}
