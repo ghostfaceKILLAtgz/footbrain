@@ -466,9 +466,18 @@ function incrocio(x, p, conPartita) {
 }
 // partita da cartellini: le due squadre e l'arbitro sopra la media (dati in arbitri.json, campo k)
 const CARTE = '<span class="k kg"></span>';
+// Niente livelli di rischio: sulle gare giocate non distinguevano (tool/verifica-livelli-cartellini.js), scelta di Andre.
+const quanto = r => r >= 1.12 ? 2 : r >= 1.06 ? 1 : 0;
+function fraseCartellini(k) {
+  const a = ['Arbitro appena sopra la media', 'Arbitro sopra la media', 'Arbitro severo'][quanto(k.r / k.rl)], [x, y] = [quanto(k.n / k.l), quanto(k.c / k.l)], S = ['appena sopra la media', 'sopra la media', 'molto sopra la media'];
+  return a + ', ' + (x === y ? 'squadre ' + S[x] : 'squadre sopra la media, una ' + (Math.min(x, y) ? 'più dell\'altra' : 'solo di poco')) + '.';
+}
+const segnoCart = `<span class="liv">${CARTE}Cartellini</span>`;
 function cartellini(p, a, titolo) {
-  const k = a.k, r = (t, v, m) => `<div class="cf"><span>${t}</span><b>${z(v)}</b><span class="tenue">media ${z(m)}</span></div>`;
-  return `<div class="incrocio dacart">${titolo ? `<button class="di" data-n="${p.id}">${p.casa} - ${p.trasferta}, ${quando(p.data).replace('<br>', ' alle ')}</button>` : `<div class="cima"><span>${CARTE} Partita da cartellini</span></div>`}${r(sq(p.casa, p.casa_colori), k.n, k.l)}${r(sq(p.trasferta, p.trasferta_colori), k.c, k.l)}${r('Arbitro ' + a.nome, k.r, k.rl)}</div>`;
+  const k = a.k, L = cal.leghe.find(l => l.giornate.some(g => g.partite.some(q => q.id === p.id)))?.nome || '', corta = L.replace('Premier League', 'Premier'), u = x => x.toFixed(1).replace('.', ',');
+  const r = (chi, cosa, x, m, media) => `<div class="rk"><div>${chi}<small>${cosa}</small></div><b>${u(x)}</b><div class="dk"><b>+${u(Math.max(.1, +u(x).replace(',', '.') - +u(m).replace(',', '.')))}</b><small>${media} ${u(m)}</small></div></div>`;
+  return `<div class="incrocio dacart">${titolo ? `<button class="di" data-n="${p.id}">${p.casa} - ${p.trasferta}, ${quando(p.data).replace('<br>', ' alle ')}</button>` : ''}<div class="cima"><span>${CARTE} Partita da cartellini</span></div><p class="frase">${fraseCartellini(k)}</p>`
+    + r(sq(p.casa, p.casa_colori), 'cartellini presi a gara', k.n, k.l, 'media ' + corta) + r(sq(p.trasferta, p.trasferta_colori), 'cartellini presi a gara', k.c, k.l, 'media ' + corta) + r(`<span class="sq">${FISCHIETTO}${a.nome}</span>`, 'cartellini dati a gara in tutto', k.r, k.rl, 'media arbitri') + '</div>';
 }
 const daCart = (PG, AR) => { const v = PG.filter(p => AR[p.id]?.k); return v.length ? `<h2>${CARTE} Partite da cartellini</h2><div class="car">${v.map(p => cartellini(p, AR[p.id], true)).join('')}</div>` : '' };
 async function disegnaCaldi() {
@@ -485,7 +494,7 @@ async function disegnaCaldi() {
   $('caldi-gare').innerHTML = PG.map(p => {
     const [a, m, d] = p.data.slice(0, 10).split('-').map(Number), t = `${['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'][new Date(a, m - 1, d).getDay()]} ${d} ${MM[m - 1]}`, capo = t === g ? '' : `<h2 class="giornata">${t[0].toUpperCase() + t.slice(1)}</h2>`;
     g = t;
-    return `${capo}<details class="car caldo" id="caldo-${p.id}"><summary><span class="chi">${sq(p.casa, p.casa_colori)}${sq(p.trasferta, p.trasferta_colori)}</span>${AR[p.id]?.k ? `<span class="badge-k" title="Partita da cartellini" aria-label="Partita da cartellini">${CARTE}</span>` : ''}<time>${p.data.slice(11)}</time>${gradi(caldi[p.id][0].calore)}</summary>${AR[p.id]?.k ? cartellini(p, AR[p.id]) : ''}${caldi[p.id].map(x => incrocio(x, p)).join('')}<button class="tutta" data-n="${p.id}">Apri l'analisi della partita</button></details>`;
+    return `${capo}<details class="car caldo" id="caldo-${p.id}"><summary><span class="chi">${sq(p.casa, p.casa_colori)}${sq(p.trasferta, p.trasferta_colori)}${AR[p.id]?.k ? segnoCart : ''}</span><time>${p.data.slice(11)}</time>${gradi(caldi[p.id][0].calore)}</summary>${AR[p.id]?.k ? cartellini(p, AR[p.id]) : ''}${caldi[p.id].map(x => incrocio(x, p)).join('')}<button class="tutta" data-n="${p.id}">Apri l'analisi della partita</button></details>`;
   }).join('');
 }
 const paginaPrima = pagina;
