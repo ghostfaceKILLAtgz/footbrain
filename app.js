@@ -227,7 +227,7 @@ function giocatore() {
   }[v];
   const R = (c, a) => `<tr class="${c}">${a.map(x => `<td>${x}</td>`).join('')}</tr>`, u = (n, a, b) => n + ' ' + (n === 1 ? a : b);
   b.innerHTML = `<div class="riga" style="flex-wrap:nowrap">${maglia(l, i, g.num, 42)}<div><h2>${g.nome}</h2><span class="tenue">${A[l].nome}, ${u(s.n, 'presenza', 'presenze')} su ${A[l].avversari.length}${v === 'falli' ? `. In campionato ${u(g.gialli, 'giallo', 'gialli')} e ${u(g.rossi, 'rosso', 'rossi')}${diffidato(l, g) ? ', <b>diffidato</b>' : ''}` : ''}${[g.assenza, g.nota].filter(Boolean).map(x => '. ' + x).join('')}</span></div><button class="chiudi" id="chiudi" aria-label="Chiudi">×</button></div>
- <table style="margin-top:8px"><thead><tr><th>${v === 'contrasti' ? 'Vinti/fatti' : v === 'corner' ? 'Cross contro' : 'Contro'}</th>${C[0].map(t => `<th>${t}</th>`).join('')}</tr></thead>${R('m', [v === 'contrasti' ? 'Media vinti' : 'Media a gara', ...C[2]])}${R('m', ['In tutto', ...C[3]])}${s.gare.map((m, k) => R('', [sq(A[l].avversari[k].nome, A[l].avversari[k].colori), ...(Array.isArray(m) ? C[1](m) : C[0].map(() => '–'))])).join('')}</table>`;
+ <table style="margin-top:8px"><thead><tr><th>${v === 'contrasti' ? 'Vinti/fatti' : v === 'corner' ? 'Cross contro' : 'Contro'}</th>${C[0].map(t => `<th>${t}</th>`).join('')}</tr></thead>${R('m', [v === 'contrasti' ? 'Media vinti' : 'Media a gara', ...C[2]])}${R('m', ['In tutto', ...C[3]])}${s.gare.map((m, k) => R('', [sq(dove(A[l].avversari[k].casa) + A[l].avversari[k].nome, A[l].avversari[k].colori), ...(Array.isArray(m) ? C[1](m) : C[0].map(() => '–'))])).join('')}</table>`;
 }
 function correzione() {
   const l = sel ? sel.l : lato, mod = [...new Set([...Calcolo.moduli, A[l].modulo, S[l].modulo])].sort();
@@ -564,6 +564,8 @@ async function disegnaForma() {
     + `<details><summary>Come leggere le frecce</summary><p>La freccia compare quando la media delle ultime 3 partite da titolare è molto diversa da quella delle precedenti. Il primo numero è prima, il secondo è adesso.${vista() === 'falli' ? ' Sul campo S vuol dire falli subiti, F falli fatti.' : ''}</p><p>Dice cosa è successo di recente, non cosa succederà: nelle partite già giocate, dopo una freccia i giocatori sono tornati, in media, vicino ai loro numeri abituali.</p></details>`;
 }
 const disegnaSenzaForma = disegna; disegna = () => { disegnaSenzaForma(); disegnaForma() };
+// ==== v = in casa, @ = in trasferta, davanti all'avversario nella scheda del giocatore ====
+const dove = c => c === undefined ? '' : `<span class="dove" title="${c ? 'in casa' : 'in trasferta'}">${c ? 'v' : '@'}</span>`;
 // ==== In casa e fuori: tiri e corner di squadra, e ogni giocatore nella sua scheda ====
 const mediaCasa = (gg, f) => { const v = gg.map(f).filter(x => x !== null && x !== undefined); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : NaN };
 const lati = {n: true, c: false}; // la prima squadra gioca in casa
