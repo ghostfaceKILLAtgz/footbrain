@@ -165,3 +165,6 @@ header{padding-top:env(safe-area-inset-top)}
 .cla-chiudi{width:100%}
 @media(max-width:345px){.intera{font-size:14px}.intera th:first-child{width:26px}.intera th:nth-child(n+3){width:21px}.intera th:nth-child(n+5):nth-child(-n+7){width:19px}.intera .lungo{font-size:12.500px}.intera .sq svg,.intera .sq .cr{display:none}}
 @media(max-width:370px){.intera .stretto{font-size:11.500px;letter-spacing:-.2px}}
+/* Formazione confermata */
+#conferma{font-weight:600;line-height:1.25;display:flex;align-items:center;min-height:44px;text-align:right}
+@media(max-width:350px){#conferma{font-size:14px;max-width:112px}}

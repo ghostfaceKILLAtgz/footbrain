@@ -804,6 +804,21 @@ function tackle() {
 }
 const disegnaSenzaTackle = disegna; disegna = () => { disegnaSenzaTackle(); tackle() };
 const confrontoSenzaTackle = confronto; confronto = () => { confrontoSenzaTackle(); const [a, b] = scelti(); if (!$('confronto').hidden && a && b) mettiRiga($('confronto').querySelector('.det'), a.g, b.g) };
+// ==== Formazioni ufficiali: "Formazione confermata" al posto di Correggi formazione (richiesta di Andre) ====
+const confermata = () => !!A && LL.every(l => A[l].fonte === 'ufficiale');
+const caricaSenzaConferma = carica;
+carica = async id => {
+  await caricaSenzaConferma(id);
+  // quando è ufficiale non si corregge più: vale quella pubblicata, il confronto scelto resta
+  if (confermata()) S = {...Calcolo.proposta(A), confronto: S.confronto};
+};
+const testaSenzaConferma = testa;
+testa = () => {
+  testaSenzaConferma();
+  const si = confermata(); $('corr').hidden = si;
+  if (!$('conferma')) $('corr').insertAdjacentHTML('afterend', '<span id="conferma" role="status">✅ Formazione confermata</span>');
+  $('conferma').hidden = !si;
+};
 addEventListener('hashchange', () => pagina(location.hash.slice(1)));
 pagina(location.hash.slice(1));
 
