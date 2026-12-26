@@ -1252,7 +1252,7 @@ function lvHtmlSquadre(a, s) {
 // la testata col punteggio: con "aperta" sì o no diventa un tasto che apre e chiude la partita
 function lvScheda(p, aperta) {
   const s = lvStato[p.id], ok = lvPronta(s), tasto = aperta !== undefined, el = tasto ? 'button' : 'div';
-  return `<${el} class="lv-tab"${tasto ? ` data-lv="${p.id}" aria-expanded="${aperta}"${aperta ? ' aria-controls="lv-aperta"' : ''}` : ''}><span class="sq">${cr(p.casa_colori)}${p.casa}</span><span class="lv-m"><span class="lv-p${s?.fase === 3 ? ' fine' : ''}">${ok ? s.fase === 3 ? 'Finita' : `<i></i>LIVE ${s.min}'` : 'In attesa'}</span><strong class="cond">${ok ? lvGol(s, 'n') + ' - ' + lvGol(s, 'c') : '–'}</strong></span><span class="sq">${cr(p.trasferta_colori)}${p.trasferta}</span>${tasto ? '<svg class="lv-f" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' : ''}</${el}>`;
+  return `<${el} class="lv-tab"${tasto ? ` data-lv="${p.id}" aria-expanded="${aperta}"${aperta ? ' aria-controls="lv-aperta"' : ''}` : ''}><span class="sq${/\S{11}/.test(p.casa) ? ' lungo' : ''}">${cr(p.casa_colori)}${p.casa}</span><span class="lv-m"><span class="lv-p${s?.fase === 3 ? ' fine' : ''}">${ok ? s.fase === 3 ? 'Finita' : `<i></i>LIVE ${s.min}'` : 'In attesa'}</span><strong class="cond">${ok ? lvGol(s, 'n') + ' - ' + lvGol(s, 'c') : '–'}</strong></span><span class="sq${/\S{11}/.test(p.trasferta) ? ' lungo' : ''}">${cr(p.trasferta_colori)}${p.trasferta}</span>${tasto ? '<svg class="lv-f" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' : ''}</${el}>`;
 }
 async function lvDisegna() {
   if ($('p-live').hidden) return;

@@ -203,6 +203,7 @@ button.lv-tab{position:relative;width:100%;border:0;font:inherit;color:#fff;padd
 @media(min-width:701px){#p-live{max-width:760px}.lv-chips{margin-inline:0;padding-inline:0}}
 @media(max-width:350px){.lv-g{grid-template-columns:minmax(0,1.7fr) minmax(0,.7fr) 20px 62px;gap:7px}.lv-tab>.sq{font-size:20px}.lv-tab strong{font-size:38px}}
 @media(max-width:380px){button.lv-tab>.sq{font-size:19px;padding:0}button.lv-tab{padding-inline:6px}}
+.lv-tab>.sq.lungo,button.lv-tab>.sq.lungo{font-size:17px}@media(max-width:350px){.lv-tab>.sq.lungo,button.lv-tab>.sq.lungo{font-size:14.5px}}
 /* Barra con le sei sezioni: icona sopra il nome, quella aperta in giallo (richiesta di Andre, 26/12/2026) */
 .barra>button{display:inline-flex;align-items:center;gap:8px}
 .barra>button .ic{display:flex;flex:none}
