@@ -185,21 +185,41 @@ header{padding-top:env(safe-area-inset-top)}
 .gi-leg{margin:12px 0 0}
 @media(min-width:701px){#p-giocata{max-width:760px}}
 .gi-z{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--fondo);font-size:15px}.gi-z>span{color:var(--tenue)}.gi-z ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 16px}.gi-z p{margin:6px 0 0}
-/* Barra con le cinque sezioni: icona sopra il nome, quella aperta in giallo (richiesta di Andre, 26/12/2026) */
+/* LIVE */
+.lv-lista{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:0 16px}
+.lv-lista button{flex:none;width:172px;padding:10px 12px;text-align:left;font-weight:500;font-size:15px}.lv-lista button[aria-pressed=true]{border:2px solid var(--notte);padding:9px 11px}
+.lv-lista small{display:block;color:var(--rosso);font-weight:600;font-size:13px}.lv-lista button>span{display:flex;justify-content:space-between;gap:6px;margin-top:4px}.lv-lista .sq{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lv-lista .sq svg{width:14px;height:16px}
+.lv-tab{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;background:var(--notte);color:#fff;border-radius:16px;padding:16px 12px;margin-bottom:14px;text-align:center}
+.lv-tab>.sq{flex-direction:column;gap:6px;font:700 24px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;overflow-wrap:anywhere}.lv-tab>.sq svg{width:26px;height:auto}.lv-tab strong{display:block;font-size:46px;line-height:1.1;margin-top:4px;white-space:nowrap}
+.lv-p{display:inline-flex;align-items:center;gap:6px;background:var(--rosso);color:#fff;border-radius:20px;padding:3px 11px;font-weight:600;font-size:14px;white-space:nowrap}.lv-p.fine{background:var(--notte2)}.lv-p i{width:8px;height:8px;border-radius:50%;background:#fff;animation:lvp 1.6s infinite}@keyframes lvp{50%{opacity:.25}}
+.lv-seg{display:flex;width:100%;margin-bottom:14px}.lv-seg button{flex:1;padding:0 6px}
+.lv-s{margin:4px 0 8px;color:var(--tenue)}.lv-v{padding:11px 0;border-top:1px solid var(--linea)}.lv-c{display:flex;justify-content:space-between;align-items:center;gap:10px}.lv-c small{display:block;color:var(--tenue);font-size:15px;line-height:1.35}
+.lv-e{font-weight:600;white-space:nowrap;flex:none}.presa .lv-e,.persa .lv-e{color:#fff;border-radius:8px;padding:3px 10px;background:var(--prato)}.persa .lv-e{background:var(--rosso)}.nd .lv-e{color:var(--tenue);font-weight:400;font-size:14px}
+.lv-b{height:8px;border-radius:4px;background:#E4E9E5;overflow:hidden}.lv-b i{display:block;height:100%;border-radius:4px;background:var(--giallo)}.presa .lv-b i,.lv-g .lv-b i{background:var(--prato)}.persa .lv-b i{background:var(--rosso)}.lv-v .lv-b{margin-top:8px}.lv-n{font-size:14px;color:var(--tenue);margin:3px 0 0}
+.lv-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:0 16px}.lv-chips button{flex:none;border-radius:22px;padding:0 14px;font-size:15px}.lv-chips button[aria-pressed=true]{background:var(--notte);border-color:var(--notte);color:#fff}
+.lv-g{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 22px 68px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--linea);min-height:48px}.lv-g .sq svg{flex:none}.lv-g .sq span{overflow-wrap:anywhere;line-height:1.2}.lv-g small{color:var(--tenue);font-size:13px;line-height:1.25;text-align:right}.lv-g>b{text-align:right;font-size:19px}#p-live h2+.lv-g,#p-live h2+.lv-t{margin-top:10px}
+.lv-t{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;text-align:center;align-items:center;padding:11px 0;border-top:1px solid var(--linea)}.lv-t b{font:700 26px/1 "Barlow Condensed","Arial Narrow",sans-serif}.lv-d{grid-column:1/-1;display:flex;gap:3px;height:8px;margin-top:7px}.lv-d i{border-radius:4px}.lv-d .zero{width:100%;background:#E4E9E5}
+.lv-ora{margin:12px 0 0}
+@media(prefers-reduced-motion:reduce){.lv-p i{animation:none}}
+@media(min-width:701px){#p-live{max-width:760px}.lv-lista,.lv-chips{margin-inline:0;padding-inline:0}}
+@media(max-width:350px){.lv-g{grid-template-columns:minmax(0,1.7fr) minmax(0,.7fr) 20px 62px;gap:7px}.lv-tab>.sq{font-size:20px}.lv-tab strong{font-size:38px}}
+/* Barra con le sei sezioni: icona sopra il nome, quella aperta in giallo (richiesta di Andre, 26/12/2026) */
 .barra>button{display:inline-flex;align-items:center;gap:8px}
 .barra>button .ic{display:flex;flex:none}
 .barra>button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:700px){
  body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
  .barra::after{content:"";position:fixed;inset:auto 0 0;z-index:7;height:calc(66px + env(safe-area-inset-bottom));background:var(--notte);border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0D332233}
- .barra>button,.barra>button[aria-current=page]{width:20%;height:calc(66px + env(safe-area-inset-bottom));padding:7px 0 calc(6px + env(safe-area-inset-bottom));flex-direction:column;justify-content:center;gap:3px;background:none;box-shadow:none;font-size:13px;line-height:1.2;font-weight:600;color:#B7CDBF}
+ .barra>button,.barra>button[aria-current=page]{width:16.667%;height:calc(66px + env(safe-area-inset-bottom));padding:7px 0 calc(6px + env(safe-area-inset-bottom));flex-direction:column;justify-content:center;gap:3px;background:none;box-shadow:none;font-size:13px;line-height:1.2;font-weight:600;color:#B7CDBF}
  .barra>button[aria-current=page]{color:var(--giallo)}
- #n-inizio{left:0}#n-caldi{left:20%}#n-giocata{left:40%}#n-analisi{left:60%}#n-archivio{left:80%}
- .barra>button .ic{width:52px;height:30px;border-radius:15px;align-items:center;justify-content:center;transition:background-color .18s}
+ #n-inizio{left:0}#n-caldi{left:16.667%}#n-live{left:33.333%}#n-giocata{left:50%}#n-analisi{left:66.667%}#n-archivio{left:83.333%}
+ .barra>button .ic{width:46px;height:30px;position:relative;border-radius:15px;align-items:center;justify-content:center;transition:background-color .18s}
  .barra>button svg{width:23px;height:23px}
  .barra>button[aria-current=page] .ic{background:var(--giallo);color:var(--notte)}
  .barra>button:active .ic{background:var(--notte2)}.barra>button[aria-current=page]:active .ic{background:var(--giallo)}
  #toast{bottom:calc(82px + env(safe-area-inset-bottom))}
 }
-@media(max-width:350px){.barra>button,.barra>button[aria-current=page]{font-size:12.5px}}
+@media(max-width:350px){.barra>button,.barra>button[aria-current=page]{font-size:11.5px}}
+/* pallino rosso quando c'e' una partita in corso */
+.barra>button .ic{position:relative}#n-live.va .ic::after{content:"";position:absolute;top:0;right:4px;width:9px;height:9px;border-radius:50%;background:var(--rosso);box-shadow:0 0 0 2px var(--notte)}
 @media(prefers-reduced-motion:reduce){.barra>button .ic{transition:none}}

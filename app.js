@@ -1169,6 +1169,126 @@ $('gi-via').onclick = () => { $('gi-testo').value = ''; giRisultato = giQuota = 
 document.addEventListener('input', e => { if (e.target.id === 'gi-quota') { giQuota = parseFloat(e.target.value.replace(',', '.')) || null; $('gi-conf').innerHTML = confrontoQuota(giRisultato.out.flatMap(b => b.voci).reduce((t, v) => t * v.p, 1)) } });
 const paginaSenzaGiocata = pagina;
 pagina = async p => { await paginaSenzaGiocata(p); if (!$('p-giocata').hidden && !$('gi-testo').value) { const t = memoria.leggi('giocata'); if (t) { $('gi-testo').value = t; altezza() } } };
+// ==== LIVE: statistiche delle partite in corso, lette dal telefono da Diretta.it senza chiavi (scelta di Andre, 26/12/2026) ====
+// Due letture: la fotografia della partita (epmsd, può avere qualche minuto) e gli aggiornamenti arrivati dopo (epmsu). I corner lì non ci sono.
+PP.splice(2, 0, 'live');
+const LV_U = 'https://400.ds.lsapp.eu/pq_graphql?_hash=', lvStato = {}; // {id: {S, sq, base, fase, min, letto, errore}}
+let lvScelta = null, lvVista = 'giocata', lvVoce = 'terra', lvTimer = 0, lvGiro = 0, lvVoci = {};
+const LV_VOCI = {terra: ['Contrasti', 'Contrasti a terra vinti', 0], commessi: ['Falli fatti', 'Falli fatti', 4], subiti: ['Falli subiti', 'Falli subiti', 5], tiri: ['Tiri', 'Tiri', 8], porta: ['In porta', 'Tiri in porta', 9], gialli: ['Cartellini', 'Cartellini', 6]};
+// inizio più 2 ore e mezza: poi la partita esce dalla lista
+const lvGare = () => cal.leghe.flatMap(l => l.giornate.flatMap(g => g.partite.filter(p => p.analisi).map(p => ({...p, k: l.chiave, lega: l.nome})))).filter(p => { const t = Date.now() / 1000 - p.quando; return t > -60 && t < 9000 }).sort((a, b) => a.quando - b.quando || (a.casa < b.casa ? -1 : 1));
+async function lvJson(q) { const r = await fetch(LV_U + q, {cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer'}); if (!r.ok) throw Error('live ' + r.status); return (await r.json()).data }
+const lvMinuto = V => Math.max(0, ...V.filter(e => e.typeId === 'MATCH_MINUTES_PLAYED_LIVE' || e.typeId === 'MATCH_MINUTES_PLAYED').map(e => +e.value || 0));
+async function lvLeggi(id) {
+  const s = lvStato[id] ||= {S: {}, sq: {}, base: 0, fase: 1, min: 0};
+  if (s.leggo || s.fase === 3 && s.letto) return;
+  s.leggo = true;
+  try {
+    // le squadre dei giocatori non cambiano: si leggono una volta, e di nuovo se entra qualcuno che manca
+    const nuova = Date.now() - s.base > 240e3 || Date.now() - (s.letto || 0) > 120e3;
+    const [chi, base, agg, poss] = await Promise.all([Object.keys(s.sq).length && !s.manca ? null : lvJson(`epmsse&eventId=${id}&projectId=400`), nuova ? lvJson(`epmsd&eventId=${id}&providerId=7`) : null, lvJson(`epmsu&eventId=${id}&providerId=7`), id === lvScelta ? lvJson(`dsosu&eventId=${id}&projectId=400`).catch(() => null) : null]);
+    if (chi) for (const g of chi.findEventPMSById?.players || []) s.sq[g.participant?.id] = [g.teamId, g.participant?.name];
+    if (chi) s.casa = chi.findEventPMSById?.teams?.find(t => t.side === 'HOME')?.id;
+    const metti = (S, V) => { for (const e of V) (S[e.typeId] ||= {})[e.playerId] = parseFloat(e.value) || 0 };
+    const b = base?.findEventPMSById, u = agg?.findEventPMSUpdateById, VB = b?.stats?.entries || [], VU = u?.statsEntries || [];
+    // i server non sono tutti allo stesso secondo: una lettura più vecchia di quella già mostrata si salta
+    const m = Math.max(lvMinuto(VB), lvMinuto(VU));
+    if (m >= s.min) {
+      if (b) { s.S = {}; metti(s.S, VB); s.base = Date.now() }
+      metti(s.S, VU); s.min = m;
+    }
+    const f = Math.max(b?.eventCurrentStage?.eventStageTypeForLivenessEvaluation || 0, u?.eventCurrentStage?.eventStageTypeForLivenessEvaluation || 0);
+    if (f) s.fase = f;
+    s.manca = Object.keys(s.S.FOULS_COMMITTED || {}).some(g => !s.sq[g]);
+    const P = poss?.findEventById?.updateSummaryOddsStats?.map(q => q.updateStats?.flatMap(x => x.values).find(x => x.type === 'ball_possession')?.label);
+    if (P?.length === 2 && P.every(Boolean)) s.poss = P;
+    s.letto = Date.now(); s.errore = false;
+  } catch { s.errore = true }
+  s.leggo = false;
+}
+const lvV = (s, k, g) => s.S[k]?.[g] || 0;
+const lvDi = (s, g, voce) => voce === 'somma' ? lvV(s, 'FOULS_COMMITTED', g) + lvV(s, 'FOULS_SUFFERED', g) : voce === 'gialli' ? Math.min(1, lvV(s, 'CARDS_YELLOW', g) + lvV(s, 'CARDS_RED', g)) : lvV(s, {commessi: 'FOULS_COMMITTED', subiti: 'FOULS_SUFFERED', tiri: 'SHOTS_TOTAL', porta: 'SHOTS_ON_TARGET', terra: 'DUELS_GROUND_WON', tackle: 'TACKLES_WON'}[voce], g);
+const lvRosa = (s, l) => Object.keys(s.S.FOULS_COMMITTED || {}).filter(g => s.sq[g] && (s.sq[g][0] === s.casa) === (l === 'n'));
+const lvSomma = (s, l, k) => lvRosa(s, l).reduce((t, g) => t + lvV(s, k, g), 0);
+const lvGol = (s, l) => lvSomma(s, l, 'GOALS') + lvSomma(s, l === 'n' ? 'c' : 'n', 'GOALS_OWN');
+const lvSquadra = (s, l, voce) => ({tiri: () => lvSomma(s, l, 'SHOTS_TOTAL'), porta: () => lvSomma(s, l, 'SHOTS_ON_TARGET'), falli: () => lvSomma(s, l, 'FOULS_COMMITTED'), cartellini: () => lvSomma(s, l, 'CARDS_YELLOW') + lvSomma(s, l, 'CARDS_RED'), gol: () => lvGol(s, l)})[voce]?.() ?? null;
+const lvPronta = s => s && Object.keys(s.S.FOULS_COMMITTED || {}).length > 0;
+const lvTempo = s => !lvPronta(s) ? 'attesa' : s.fase === 3 ? 'finita' : s.min + '\'';
+
+// ---- la giocata salvata, voce per voce ----
+async function lvGiocata(p, a) {
+  const t = memoria.leggi('giocata') || ''; if (lvVoci.t === t && lvVoci.id === p.id && lvVoci.letto === cal.letto) return lvVoci.v;
+  const PG = cal.leghe.flatMap(l => l.giornate.flatMap(g => g.partite)), rosa = LL.flatMap(l => a[l].giocatori.map(g => ({id: g.id, nome: g.nome, corto: g.corto, l, undici: a[l].undici.includes(g.id)})));
+  const v = LeggiGiocata.blocchi(t, PG).blocchi.filter(b => b.partita?.id === p.id).flatMap(b => b.voci).map(x => { const u = LeggiGiocata.interpreta(x, p, rosa); return u.errore ? u : calcolaVoce(u, a, {}) });
+  lvVoci = {t, id: p.id, letto: cal.letto, v}; return v;
+}
+// stato = presa, persa, corso, nd
+function lvEsito(o, s) {
+  const fine = s.fase === 3;
+  if (!o.voce || /^corner/.test(o.voce)) return {stato: 'nd', testo: o.voce ? 'non in diretta' : 'non letta'};
+  if (/esito|gg/.test(o.voce)) {
+    const [i, j] = LL.map(l => lvGol(s, l)), si = o.voce === 'gg' ? (i > 0 && j > 0) === (o.scelta === 'si') : o.scelta.includes(i > j ? '1' : i === j ? 'X' : '2'), certo = o.voce === 'gg' && i > 0 && j > 0;
+    return fine || certo ? {stato: si ? 'presa' : 'persa'} : {stato: 'corso', testo: si ? 'per ora sì' : 'per ora no'};
+  }
+  const x = o.tipo === 'giocatore' ? lvDi(s, o.giocatore.id, o.voce) : o.tipo === 'squadra' ? lvSquadra(s, o.lato, o.voce) : (() => { const v = LL.map(l => lvSquadra(s, l, o.voce)); return v.includes(null) ? null : v[0] + v[1] })();
+  if (x === null) return {stato: 'nd', testo: 'non in diretta'};
+  if (o.segno === 'under') { const max = Math.floor(o.linea); return x > o.linea ? {stato: 'persa', x, su: max, sotto: 1} : fine ? {stato: 'presa', x, su: max, sotto: 1} : {stato: 'corso', x, su: max, sotto: 1, testo: x === max ? 'al limite' : `ancora ${max - x}`} }
+  const su = Math.floor(o.linea) + 1;
+  return x >= su ? {stato: 'presa', x, su} : fine ? {stato: 'persa', x, su} : {stato: 'corso', x, su, testo: su - x === 1 ? 'manca 1' : 'mancano ' + (su - x)};
+}
+function lvHtmlGiocata(V, s) {
+  if (!V.length) return '<div class="car"><h2>La tua giocata</h2><p>Non c\'è una giocata su questa partita. Analizzala nella sezione Giocata e qui la segui in diretta.</p><button class="primo" data-vai="giocata">Vai a Giocata</button></div>';
+  const E = V.map(o => [o, lvEsito(o, s)]), n = k => E.filter(e => e[1].stato === k).length;
+  return `<div class="car"><h2>La tua giocata</h2><p class="lv-s"><b>${n('presa')}</b> ${n('presa') === 1 ? 'voce presa' : 'voci prese'} su ${V.length}${n('persa') ? `, <b>${n('persa')}</b> ${n('persa') === 1 ? 'persa' : 'perse'}` : ''}</p>` + E.map(([o, e]) => `<div class="lv-v ${e.stato}"><div class="lv-c"><div><b>${o.sq ? sq(testoSicuro(o.titolo), o.sq.colori) : testoSicuro(o.titolo || 'Voce')}</b><small>${testoSicuro(o.cosa || o.righe || '')}</small></div><span class="lv-e">${e.stato === 'presa' ? '✓ presa' : e.stato === 'persa' ? '✕ persa' : e.testo}</span></div>${e.x === undefined ? '' : `<div class="lv-b"><i style="width:${Math.min(100, e.su ? e.x / e.su * 100 : e.x ? 100 : 0)}%"></i></div><div class="lv-n">${e.sotto ? `${e.x}, massimo ${e.su}` : `${e.x} di ${e.su}`}</div>`}</div>`).join('') + '</div>';
+}
+function lvHtmlGiocatori(a, s) {
+  const [, titolo, i] = LV_VOCI[lvVoce], R = LL.flatMap(l => lvRosa(s, l).filter(g => lvV(s, 'MATCH_MINUTES_PLAYED', g) || lvV(s, 'MATCH_MINUTES_PLAYED_LIVE', g)).map(id => { const g = a[l].giocatori.find(x => x.id === id), m = g ? Calcolo.conta(g.g).m(i) : NaN; return {l, nome: g?.nome || s.sq[id][1], x: lvDi(s, id, lvVoce), t: lvV(s, 'DUELS_GROUND_TOTAL', id), m} })).sort((p, q) => q.x - p.x || q.t - p.t || (p.nome < q.nome ? -1 : 1)), max = Math.max(1, ...R.map(r => r.x));
+  return `<div class="lv-chips" role="group" aria-label="Statistica">${Object.entries(LV_VOCI).map(([k, v]) => `<button data-lv-voce="${k}" aria-pressed="${k === lvVoce}">${v[0]}</button>`).join('')}</div><div class="car"><h2>${titolo}</h2>${R.map(r => `<div class="lv-g"><span class="sq">${cr(a[r.l].colori)}<span>${testoSicuro(r.nome)}</span></span><div class="lv-b"><i style="width:${r.x / max * 100}%"></i></div><b>${r.x}</b><small>${lvVoce === 'terra' ? 'su ' + r.t + '<br>' : ''}media ${z(r.m)}</small></div>`).join('')}</div>`;
+}
+function lvHtmlSquadre(a, s) {
+  const col = Calcolo.barre(a.n.colori, a.c.colori), R = [['Tiri', 'SHOTS_TOTAL'], ['Tiri in porta', 'SHOTS_ON_TARGET'], ['Contrasti a terra vinti', 'DUELS_GROUND_WON'], ['Duelli aerei vinti', 'DUELS_AERIAL_WON'], ['Falli fatti', 'FOULS_COMMITTED'], ['Cartellini gialli', 'CARDS_YELLOW'], ['Cartellini rossi', 'CARDS_RED']].map(([n, k]) => [n, ...LL.map(l => lvSomma(s, l, k))]);
+  if (s.poss) R.unshift(['Possesso', ...s.poss]);
+  return `<div class="car"><h2>Le squadre</h2>${R.map(([n, x, y]) => { const t = (parseFloat(x) + parseFloat(y)) || 0; return `<div class="lv-t"><b>${x}</b><span>${n}</span><b>${y}</b><div class="lv-d">${t ? `<i style="width:${parseFloat(x) / t * 100}%;background:${col.n}"></i><i style="width:${parseFloat(y) / t * 100}%;background:${col.c}"></i>` : '<i class="zero"></i>'}</div></div>` }).join('')}<p class="tenue lv-n">I corner non sono disponibili in diretta.</p></div>`;
+}
+async function lvDisegna() {
+  if ($('p-live').hidden) return;
+  const G = lvGare();
+  if (!G.length) {
+    const n = cal.leghe.flatMap(l => l.giornate.flatMap(g => g.partite)).filter(p => p.quando * 1000 > Date.now()).sort((a, b) => a.quando - b.quando)[0];
+    $('lv-gare').innerHTML = ''; $('lv-corpo').innerHTML = `<div class="car"><h2>Nessuna partita in corso</h2><p>${n ? `La prossima è <b>${n.casa} - ${n.trasferta}</b>, ${quando(n.data).replace('<br>', ' alle ')}.` : 'Le prossime partite arrivano con il prossimo aggiornamento.'}</p></div>`; return;
+  }
+  if (!G.some(p => p.id === lvScelta)) lvScelta = (G.find(p => new RegExp(p.casa, 'i').test(memoria.leggi('giocata') || '')) || G[0]).id;
+  const p = G.find(x => x.id === lvScelta), s = lvStato[p.id], giro = ++lvGiro, chipX = document.querySelector('.lv-chips')?.scrollLeft || 0;
+  $('lv-gare').innerHTML = G.length < 2 ? '' : `<div class="lv-lista" role="group" aria-label="Partite in corso">${G.map(x => { const t = lvStato[x.id], ok = lvPronta(t); return `<button data-lv="${x.id}" aria-pressed="${x === p}"><small>${lvTempo(t)}</small><span>${sq(x.casa, x.casa_colori)}<b>${ok ? lvGol(t, 'n') : '–'}</b></span><span>${sq(x.trasferta, x.trasferta_colori)}<b>${ok ? lvGol(t, 'c') : '–'}</b></span></button>` }).join('')}</div>`;
+  let a; try { lette[p.k] ||= dati(p.k); a = (await lette[p.k])[p.id] } catch (x) { delete lette[p.k]; dico(x.message) }
+  if (!a || giro !== lvGiro) return;
+  const V = lvPronta(s) ? await lvGiocata(p, a) : []; if (giro !== lvGiro) return;
+  const ok = lvPronta(s), ora = s?.letto ? new Date(s.letto).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : '';
+  $('lv-corpo').innerHTML = `<div class="lv-tab"><span class="sq">${cr(p.casa_colori)}${p.casa}</span><div><span class="lv-p${s?.fase === 3 ? ' fine' : ''}">${ok ? s.fase === 3 ? 'Finita' : `<i></i>LIVE ${s.min}'` : 'In attesa'}</span><strong class="cond">${ok ? lvGol(s, 'n') + ' - ' + lvGol(s, 'c') : '–'}</strong></div><span class="sq">${cr(p.trasferta_colori)}${p.trasferta}</span></div>`
+    + (ok ? `<div class="seg lv-seg" role="group" aria-label="Vista">${[['giocata', 'Giocata'], ['giocatori', 'Giocatori'], ['squadre', 'Squadre']].map(([k, n]) => `<button data-lv-vista="${k}" aria-pressed="${k === lvVista}">${n}</button>`).join('')}</div>${lvVista === 'giocata' ? lvHtmlGiocata(V, s) : lvVista === 'giocatori' ? lvHtmlGiocatori(a, s) : lvHtmlSquadre(a, s)}` : `<div class="car"><p>${s?.errore ? 'Non riesco a leggere i dati in diretta. Riprovo tra poco.' : s?.letto ? 'I primi numeri arrivano pochi minuti dopo il fischio d\'inizio.' : 'Leggo i dati…'}</p></div>`)
+    + (ora ? `<p class="tenue lv-ora" role="status">${s.errore ? 'Connessione persa, riprovo. ' : ''}Letto alle ${ora}${s.fase === 3 ? '' : ', si aggiorna da solo'}.</p>` : '');
+  const c = document.querySelector('.lv-chips'); if (c) c.scrollLeft = chipX;
+}
+// si legge solo con la sezione aperta e lo schermo acceso: la partita scelta ogni 30 secondi, le altre ogni minuto
+let lvPassi = 0;
+async function lvBatti(subito) {
+  clearTimeout(lvTimer); if ($('p-live').hidden || document.hidden || !cal) return;
+  const G = lvGare(); if (subito) lvPassi = 0;
+  await Promise.all(G.filter(p => p.id === lvScelta || lvPassi % 2 === 0).map(p => lvLeggi(p.id)));
+  lvPassi++; await lvDisegna(); lvSegna();
+  clearTimeout(lvTimer); if (!$('p-live').hidden && !document.hidden) lvTimer = setTimeout(lvBatti, 30e3);
+}
+const lvSegna = () => { const v = !!cal && lvGare().some(p => lvStato[p.id]?.fase !== 3 && Date.now() / 1000 - p.quando < 7200); $('n-live').classList.toggle('va', v) };
+const paginaSenzaLive = pagina;
+pagina = async p => { await paginaSenzaLive(p); lvSegna(); if (!$('p-live').hidden) { await lvDisegna(); lvBatti(true) } else clearTimeout(lvTimer) };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) lvBatti(true); else clearTimeout(lvTimer) });
+setInterval(lvSegna, 60e3);
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-lv]'), v = e.target.closest('[data-lv-vista]'), k = e.target.closest('[data-lv-voce]');
+  if (g) { lvScelta = g.dataset.lv; lvDisegna(); lvBatti(true) }
+  if (v) { lvVista = v.dataset.lvVista; lvDisegna() }
+  if (k) { lvVoce = k.dataset.lvVoce; lvDisegna() }
+});
 addEventListener('hashchange', () => pagina(location.hash.slice(1)));
 pagina(location.hash.slice(1));
 
