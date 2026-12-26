@@ -997,9 +997,7 @@ const LeggiGiocata = (() => {
 })();
 if (typeof module !== 'undefined') module.exports = LeggiGiocata;
 // ==== La tua giocata: foto o testo, percentuale di ogni voce e di tutte insieme (richiesta di Andre, 26/12/2026) ====
-// In prova: la sezione si vede solo aprendo il sito con ?giocata
-const GIOCATA_SI = /[?&]giocata\b/.test(location.search);
-if (GIOCATA_SI) { PP.splice(2, 0, 'giocata'); document.documentElement.classList.add('con-giocata'); $('n-giocata').hidden = false }
+PP.splice(2, 0, 'giocata');
 const VOCI_GI = {commessi: 'falli fatti', subiti: 'falli subiti', somma: 'falli fatti e subiti', tiri: 'tiri', porta: 'tiri in porta', tackle: 'tackle vinti', gialli: 'cartellini', corner: 'corner', corner1: 'corner nel primo tempo', corner2: 'corner nel secondo tempo', falli: 'falli fatti', cartellini: 'cartellini', gol: 'gol'};
 const testoSicuro = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 const perc = p => p > 0 && p < .01 ? 'meno dell\'1%' : Math.min(99, Math.round(p * 100)) + '%';
@@ -1128,7 +1126,7 @@ function disegnaGiocata() {
 async function avviaGiocata() {
   const t = $('gi-testo').value; if (!t.trim()) return dico('Scegli una foto o scrivi la giocata.');
   $('gi-vai').disabled = true;
-  try { await analizzaGiocata(t); if (GIOCATA_SI) memoria.scrivi('giocata', t); $('gi-esito').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}) } catch (x) { dico(x.message) }
+  try { await analizzaGiocata(t); memoria.scrivi('giocata', t); $('gi-esito').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}) } catch (x) { dico(x.message) }
   $('gi-vai').disabled = false;
 }
 // dal testo letto nella foto restano solo le righe utili, da correggere a mano se serve
@@ -1151,7 +1149,7 @@ $('gi-vai').onclick = avviaGiocata;
 $('gi-via').onclick = () => { $('gi-testo').value = ''; giRisultato = giQuota = null; giConto++; memoria.togli('giocata'); disegnaGiocata(); altezza(); $('gi-stato').textContent = 'La foto resta sul tuo telefono: non viene inviata a nessuno.' };
 document.addEventListener('input', e => { if (e.target.id === 'gi-quota') { giQuota = parseFloat(e.target.value.replace(',', '.')) || null; $('gi-conf').innerHTML = confrontoQuota(giRisultato.out.flatMap(b => b.voci).reduce((t, v) => t * v.p, 1)) } });
 const paginaSenzaGiocata = pagina;
-pagina = async p => { await paginaSenzaGiocata(p); if (GIOCATA_SI && !$('p-giocata').hidden && !$('gi-testo').value) { const t = memoria.leggi('giocata'); if (t) { $('gi-testo').value = t; altezza() } } };
+pagina = async p => { await paginaSenzaGiocata(p); if (!$('p-giocata').hidden && !$('gi-testo').value) { const t = memoria.leggi('giocata'); if (t) { $('gi-testo').value = t; altezza() } } };
 addEventListener('hashchange', () => pagina(location.hash.slice(1)));
 pagina(location.hash.slice(1));
 

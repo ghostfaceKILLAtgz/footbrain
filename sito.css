@@ -36,7 +36,6 @@ header{padding-top:env(safe-area-inset-top)}
 .caldo[open] summary{border-bottom:1px solid var(--linea)}
 .caldo .tutta{width:100%;margin:4px 0 16px}
 .come{margin-top:22px}.come p{margin:10px 0 0}
-@media(max-width:700px){.barra>button{width:25%!important;padding:0 4px!important}#n-inizio{left:0!important}#n-caldi{left:25%}#n-analisi{left:50%!important}#n-archivio{left:75%!important}}
 @media(min-width:701px){#p-caldi{max-width:760px}}
 /* Partite da cartellini */
 .liv{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:3px 10px;font-weight:600;font-size:14px;white-space:nowrap;border:1.5px solid var(--ink);background:#fff;color:var(--ink)}
@@ -184,6 +183,22 @@ header{padding-top:env(safe-area-inset-top)}
 .gi-v p{margin:8px 0 0}.gi-r{margin-top:8px}.gi-r>span{font-size:15px}
 .gi-c{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:6px;max-width:420px}.gi-c i{font-style:normal;font-weight:600;font-size:14px;text-align:center;border-radius:6px;line-height:28px;background:#E4E9E5;color:var(--ink)}.gi-c .si{background:var(--notte);color:#fff}.gi-c .no{background:none;color:var(--tenue)}
 .gi-leg{margin:12px 0 0}
-@media(max-width:700px){.con-giocata .barra>button{width:20%!important;padding:0!important;font-size:15px}.con-giocata #n-caldi{left:20%}.con-giocata #n-giocata{left:40%}.con-giocata #n-analisi{left:60%!important}.con-giocata #n-archivio{left:80%!important}}
-@media(max-width:350px){.con-giocata .barra>button{font-size:14px}}
 @media(min-width:701px){#p-giocata{max-width:760px}}
+/* Barra con le cinque sezioni: icona sopra il nome, quella aperta in giallo (richiesta di Andre, 26/12/2026) */
+.barra>button{display:inline-flex;align-items:center;gap:8px}
+.barra>button .ic{display:flex;flex:none}
+.barra>button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:700px){
+ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+ .barra::after{content:"";position:fixed;inset:auto 0 0;z-index:7;height:calc(66px + env(safe-area-inset-bottom));background:var(--notte);border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0D332233}
+ .barra>button,.barra>button[aria-current=page]{width:20%;height:calc(66px + env(safe-area-inset-bottom));padding:7px 0 calc(6px + env(safe-area-inset-bottom));flex-direction:column;justify-content:center;gap:3px;background:none;box-shadow:none;font-size:13px;line-height:1.2;font-weight:600;color:#B7CDBF}
+ .barra>button[aria-current=page]{color:var(--giallo)}
+ #n-inizio{left:0}#n-caldi{left:20%}#n-giocata{left:40%}#n-analisi{left:60%}#n-archivio{left:80%}
+ .barra>button .ic{width:52px;height:30px;border-radius:15px;align-items:center;justify-content:center;transition:background-color .18s}
+ .barra>button svg{width:23px;height:23px}
+ .barra>button[aria-current=page] .ic{background:var(--giallo);color:var(--notte)}
+ .barra>button:active .ic{background:var(--notte2)}.barra>button[aria-current=page]:active .ic{background:var(--giallo)}
+ #toast{bottom:calc(82px + env(safe-area-inset-bottom))}
+}
+@media(max-width:350px){.barra>button,.barra>button[aria-current=page]{font-size:12.5px}}
+@media(prefers-reduced-motion:reduce){.barra>button .ic{transition:none}}
