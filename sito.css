@@ -168,3 +168,22 @@ header{padding-top:env(safe-area-inset-top)}
 /* Formazione confermata */
 #conferma{font-weight:600;line-height:1.25;display:flex;align-items:center;min-height:44px;text-align:right}
 @media(max-width:350px){#conferma{font-size:14px;max-width:112px}}
+/* La tua giocata */
+.gi-foto{display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:12px;font-weight:600;font-size:18px;cursor:pointer;position:relative}
+.gi-foto input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.gi-foto:focus-within{outline:3px solid var(--ink);outline-offset:2px}.gi-foto.legge{opacity:.7}
+.gi-nota{margin:8px 0 18px}.gi-lab{display:block;font-weight:600;margin-bottom:6px}
+#gi-testo{width:100%;font:16px/1.45 Barlow,system-ui,sans-serif;color:inherit;border:1px solid var(--linea);border-radius:10px;padding:10px 12px;resize:none;min-height:120px}
+.gi-tasti{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:10px}
+#gi-esito{scroll-margin-top:12px}#gi-esito .car{margin-top:14px}
+.gi-num{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:8px 0 12px}.gi-num strong{font:700 60px/1 "Barlow Condensed","Arial Narrow",sans-serif}.gi-num span{color:var(--tenue)}
+.gi-q{display:flex;align-items:center;gap:10px;font-weight:600}.gi-q input{width:96px;height:44px;border:1px solid var(--linea);border-radius:10px;padding:0 12px;font-weight:600}
+.gi-tot p{margin:10px 0 0}.gi-err{color:#8A1720;margin:8px 0 0}
+.gi-p .di{display:block;border:0;background:none;padding:0;color:var(--prato);text-align:left;text-decoration:underline;text-underline-offset:3px}
+.gi-v{padding:14px 0;border-top:1px solid var(--linea)}.gi-p .di+.gi-v{border-top:0;padding-top:6px}
+.gi-cima{display:flex;justify-content:space-between;align-items:center;gap:12px}.gi-cima small{display:block;font-size:15px;color:var(--tenue);line-height:1.35}.gi-cima strong{font:700 34px/1 "Barlow Condensed","Arial Narrow",sans-serif;flex:none;max-width:45%;text-align:right}.gi-cima .nd{color:var(--tenue)}
+.gi-v p{margin:8px 0 0}.gi-r{margin-top:8px}.gi-r>span{font-size:15px}
+.gi-c{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:6px;max-width:420px}.gi-c i{font-style:normal;font-weight:600;font-size:14px;text-align:center;border-radius:6px;line-height:28px;background:#E4E9E5;color:var(--ink)}.gi-c .si{background:var(--notte);color:#fff}.gi-c .no{background:none;color:var(--tenue)}
+.gi-leg{margin:12px 0 0}
+@media(max-width:700px){.con-giocata .barra>button{width:20%!important;padding:0!important;font-size:15px}.con-giocata #n-caldi{left:20%}.con-giocata #n-giocata{left:40%}.con-giocata #n-analisi{left:60%!important}.con-giocata #n-archivio{left:80%!important}}
+@media(max-width:350px){.con-giocata .barra>button{font-size:14px}}
+@media(min-width:701px){#p-giocata{max-width:760px}}

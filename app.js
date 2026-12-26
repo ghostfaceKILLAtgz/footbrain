@@ -819,6 +819,339 @@ testa = () => {
   if (!$('conferma')) $('corr').insertAdjacentHTML('afterend', '<span id="conferma" role="status">✅ Formazione confermata</span>');
   $('conferma').hidden = !si;
 };
+// ==== Probabilità delle voci di una giocata, dalle ultime 10 partite. Nessuna pagina, solo conti: usato dall'app e dalle prove (tool/verifica-giocata.js). ====
+// Non è la semplice frequenza: 9 su 10 in poche partite non vuol dire 90%. La media del giocatore viene avvicinata a quella del suo ruolo,
+// quella della squadra tiene conto di avversario e campo. Tarato su 598 gare, provato a metà incrociate.
+const Giocata = (() => {
+  // giocatori: media per ruolo (difensore, centrocampista, attaccante), peso della media di ruolo in partite-equivalenti, dispersione, correzione per chi parte titolare
+  const GI = {
+    commessi: {D: .892, C: .946, A: .847, a: 9, d: 200, c: 1.1}, subiti: {D: .578, C: .938, A: .904, a: 6, d: 20, c: 1.1},
+    somma: {D: 1.47, C: 1.884, A: 1.751, a: 14, d: 200, c: 1.1}, tiri: {D: .562, C: 1.093, A: 1.304, a: 4, d: 20, c: 1.2},
+    porta: {D: .158, C: .349, A: .489, a: 2, d: 20, c: 1.2}, terra: {D: 2.171, C: 2.877, A: 2.723, a: 14, d: 6, c: 1.2},
+    gialli: {D: .183, C: .156, A: .128, a: 9, d: 200, c: 1.2}, tackle: {D: .863, C: .823, A: .691, a: 9, d: 20, c: 1.1}
+  };
+  // squadre: media generale, vantaggio di casa, peso della media generale, dispersione, contro = conta anche quanto concede l'avversario
+  const SQ = {
+    tiri: {m: 14.258, h: 1.103, a: 7, d: 300, contro: 1}, porta: {m: 4.792, h: 1.107, a: 7, d: 300, contro: 1}, corner: {m: 4.981, h: 1.095, a: 7, d: 18, contro: 1},
+    corner1: {m: 2.322, h: 1.098, a: 7, d: 18, contro: 1}, corner2: {m: 2.66, h: 1.09, a: 7, d: 18, contro: 1}, falli: {m: 11.925, h: .988, a: 7, d: 300, contro: 1},
+    cartellini: {m: 2.047, h: .962, a: 7, d: 300}, gol: {m: 1.502, h: 1.112, a: 12, d: 300, contro: 1}
+  };
+  const somma = a => a.reduce((s, x) => s + x, 0), media = a => somma(a) / a.length;
+  const lg = x => { let s = 0; while (x < 7) s -= Math.log(x++); return s + (x - .5) * Math.log(x) - x + .9189385332 + 1 / (12 * x) };
+  const quanti = (mu, r, k) => Math.exp(lg(r + k) - lg(r) - lg(k + 1) + r * Math.log(r / (r + mu)) + k * Math.log(mu / (r + mu)));
+  const tutte = (mu, r, n) => Array.from({length: n}, (_, k) => quanti(mu, r, k));
+  const over = (mu, r, linea) => 1 - somma(tutte(mu, r, Math.floor(linea) + 1));
+  // valori = una cifra per ogni partita giocata; ruolo = D, C o A
+  function giocatore(voce, valori, ruolo, linea, titolare = true) {
+    const p = GI[voce], S = p.a + somma(valori), mu = S / (p.a / p[ruolo] + valori.length) * (titolare ? p.c : 1);
+    return over(mu, 1 / (1 / S + 1 / p.d), linea);
+  }
+  // fatti = [[valore, in casa?]] della squadra; subiti = [[valore, in casa chi lo ha fatto?]] concessi dall'avversario
+  function attesa(voce, fatti, subiti, casa) {
+    const p = SQ[voce], lato = c => c ? p.h : 2 - p.h, base = v => (somma(v.map(([x, c]) => x / lato(c))) + p.a * p.m) / (v.length + p.a);
+    return base(fatti) * (p.contro && subiti.length ? base(subiti) / p.m : 1) * lato(casa);
+  }
+  const squadra = (voce, mu, linea) => over(mu, SQ[voce].d, linea);
+  const coppia = (voce, a, b, f, n = 60) => { const A = tutte(a, SQ[voce].d, n), B = tutte(b, SQ[voce].d, n); let s = 0; A.forEach((x, i) => B.forEach((y, j) => { if (f(i, j)) s += x * y })); return s };
+  // partita intera: la somma delle due attese è troppo estrema (nelle prove usciva più spesso il contrario), quindi si avvicina alla media
+  const VERSO = {tiri: .4, porta: .4, corner: .4, corner1: .4, corner2: .4, gol: .2, falli: 0, cartellini: 0};
+  const totale = (voce, a, b, linea) => { const t = a + b, k = (t * (1 - VERSO[voce]) + 2 * SQ[voce].m * VERSO[voce]) / t; return coppia(voce, a * k, b * k, (i, j) => i + j > linea) };
+  return {GI, totale, SQ, giocatore, attesa, squadra, coppia, media};
+})();
+if (typeof module !== 'undefined') module.exports = Giocata;
+// ==== Dal testo di una giocata alle voci: partita, giocatore o squadra, statistica, linea, over/under, quota. Nessuna pagina: usato dall'app e da tool/verifica-lettura-giocata.js ====
+const LeggiGiocata = (() => {
+  const piatto = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[’`´]/g, "'");
+  const pulisci = s => piatto(s).replace(/\bU\s*[\/|]\s*[O0]{1,2}\b/g, ' ').replace(/\bUNDER\s*[\/|]\s*OVER\b|\bOVER\s*[\/|]\s*UNDER\b/g, ' ').replace(/(\d),(\d)/g, '$1.$2').replace(/\s+/g, ' ').trim();
+  const NOME = /FALL[IO]|CORNER|ANGOL|\bTIR[IO]\b|CONTRAST|TACKLE|CARTELLIN|AMMONI|GIALL|\bGOL\b|\bGOAL\b|\bRETI\b|MARCATOR|\bSEGNA|ESITO|1X2|\bGG\b|\bNG\b|NOGOL|NOGOAL|DOPPIA CHANCE|ASSIST|PARATE|FUORIGIOCO|PASSAGGI|\bCROSS\b/;
+  const linea = t => { let m = t.match(/(?:^|[^\d.])(\d{1,2}\.5)(?!\d)/); if (m) return +m[1]; m = t.match(/(?:^|\s)(\d{1,2})\s*\+/) || t.match(/ALMENO (\d{1,2})\b/) || t.match(/\b(\d{1,2}) O PIU/); return m ? m[1] - .5 : null };
+  const piu = t => /(?:^|\s)\d{1,2}\s*\+|ALMENO \d|\d O PIU/.test(t);
+  const segno = t => /\bUNDER\b|\bMENO DI\b/.test(t) ? 'under' : /\bOVER\b|\bPIU DI\b/.test(t) || piu(t) ? 'over' : null;
+  const SENZA = /AMMONI|MARCATOR|\bSEGNA|ESITO|1X2|\bGG\b|\bNG\b|NOGOL|NOGOAL|DOPPIA CHANCE|GOL ?\/? ?NO ?GOL|GOAL ?\/? ?NO ?GOAL/; // voci che non hanno una linea
+  const scelta = t => t.replace(/[()\[\]|.\-]/g, ' ').trim().match(/^(OVER|UNDER|SI|NO|GOAL|GOL|NO ?GOL|NO ?GOAL|GG|NG|1X|X2|12|1|X|2)(?:\s+(?:\w{1,2}\s*)?)?$/)?.[1].replace(' ', '');
+  const scarta = /SALDO|BONUS|€|\bEUR\b|IMPORTO|VINCITA|PUNTATA|DETTAGLIO QUOTE|ELIMINA|MULTIPLA|MIE GIOCATE|BIGLIETTO|^HOME\b/;
+  const lev = (a, b) => { if (Math.abs(a.length - b.length) > 2) return 9; let r = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(r[j] + 1, n[j - 1] + 1, r[j - 1] + (a[i - 1] !== b[j - 1])); r = n } return r[b.length] };
+  const uguali = (a, b) => a === b || Math.min(a.length, b.length) >= 5 && lev(a, b) <= (Math.min(a.length, b.length) >= 8 ? 2 : 1);
+  const parole = s => piatto(s).replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+
+  // nomi usati dai bookmaker, diversi da quelli di Diretta.it
+  const ALTRI = {'Ath. Bilbao': ['ATHLETIC BILBAO', 'ATHLETIC CLUB', 'BILBAO'], 'Atl. Madrid': ['ATLETICO MADRID', 'ATLETICO'], 'Manchester City': ['MAN CITY', 'MANCHESTER C'], 'Manchester Utd': ['MANCHESTER UNITED', 'MAN UTD', 'MAN UNITED', 'MANCHESTER U'], Barcellona: ['BARCELONA'], Siviglia: ['SEVILLA'], 'A Coruna': ['DEPORTIVO LA CORUNA', 'LA CORUNA', 'CORUNA'], 'Racing Santander': ['SANTANDER'], 'Rayo Vallecano': ['RAYO'], 'Celta Vigo': ['CELTA'], 'Real Sociedad': ['SOCIEDAD'], Betis: ['REAL BETIS'],
+    Amburgo: ['HAMBURG', 'HAMBURGER', 'HSV'], Augusta: ['AUGSBURG'], Bayern: ['BAYERN MONACO', 'BAYERN MUNCHEN'], Brema: ['WERDER BREMA', 'WERDER', 'BREMEN'], Colonia: ['KOLN'], Dortmund: ['BORUSSIA DORTMUND'], Francoforte: ['EINTRACHT', 'FRANKFURT'], Friburgo: ['FREIBURG'], Leverkusen: ['BAYER LEVERKUSEN'], Magonza: ['MAINZ'], Monchengladbach: ["M'GLADBACH", 'GLADBACH', "BORUSSIA M"], 'RB Lipsia': ['LIPSIA', 'LEIPZIG'], Stoccarda: ['STUTTGART'], 'Union Berlino': ['UNION BERLIN'],
+    Lilla: ['LILLE'], Lione: ['LYON'], Marsiglia: ['MARSEILLE'], Nizza: ['NICE'], PSG: ['PARIS SAINT GERMAIN', 'PARIS SG'], Strasburgo: ['STRASBOURG'], Tolosa: ['TOULOUSE'], Nottingham: ['NOTTINGHAM FOREST', 'FOREST'], Tottenham: ['SPURS'], Entella: ['VIRTUS ENTELLA'], 'L.R. Vicenza': ['VICENZA'], 'Südtirol': ['SUDTIROL'], Verona: ['HELLAS VERONA', 'HELLAS'], Inter: ['INTERNAZIONALE']};
+  // quante lettere del nome squadra si ritrovano nel testo, 0 se manca
+  function squadraIn(nome, P) {
+    let m = 0;
+    for (const n of [nome, ...(ALTRI[nome] || [])]) {
+      const w = parole(n), k = w.filter(x => P.some(y => uguali(x, y))); // tutte le parole devono esserci
+      if (k.length === w.length) m = Math.max(m, w.join('').length);
+    }
+    return m;
+  }
+  // partite = [{id, casa, trasferta}]; torna la partita con tutte e due le squadre nel testo
+  function trovaPartita(testo, partite) {
+    const P = parole(testo); let best = null, b = 0;
+    for (const p of partite) { const a = squadraIn(p.casa, P), c = squadraIn(p.trasferta, P); if (a && c && a + c > b) { b = a + c; best = p } }
+    return best;
+  }
+
+  // due squadre che non si incontrano nelle partite in programma, oppure "Tizio - Caio" con nomi mai visti
+  function altraPartita(t, prima, partite) {
+    const N = [...new Set(partite.flatMap(p => [p.casa, p.trasferta]))], una = x => N.map(n => [n, squadraIn(n, parole(x))]).filter(y => y[1]).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const m = t.match(/^([A-Z][A-Z.' ]{2,24}?)\s+(?:-|–|—|V|VS|V\.S\.)\s+([A-Z][A-Z.' ]{2,24})$/);
+    if (m) return m[1] + ' - ' + m[2];
+    const a = prima && una(prima), b = una(t);
+    return a && b && a !== b && parole(prima).length <= 3 && parole(t).length <= 3 ? prima + ' - ' + t : null;
+  }
+  // quota della giocata intera: quella scritta, oppure il prodotto se ogni pezzo ha la sua
+  function quotaTotale(r) {
+    if (r.totale) return r.totale;
+    const q = r.blocchi.map(b => b.quota || (b.voci.every(v => v.quota) ? b.voci.reduce((t, v) => t * v.quota, 1) : null));
+    return q.length && q.every(Boolean) ? Math.round(q.reduce((t, x) => t * x, 1) * 100) / 100 : null;
+  }
+  function blocchi(testo, partite) {
+    const R = testo.split(/\n+/).map(r => r.trim()).filter(Boolean), out = [];
+    let B = null, cur = null, sola = '', prima = '', totale = null;
+    const nuovo = p => { cur = null; sola = ''; B = {partita: p, voci: [], quota: null}; out.push(B) };
+    const blocco = () => B || (nuovo(null), B);
+    for (const r0 of R) {
+      const r = pulisci(r0), q = r.match(/(?:^|[\s@])(\d{1,3}\.\d{2})$/);
+      if (/QUOTA/.test(r) && r.match(/\d{1,5}\.\d{1,2}/)) { const v = +r.match(/\d{1,5}\.\d{1,2}/)[0]; if (/TOT|FINALE|COMPL/.test(r)) totale = v; else if (B) B.quota = v; else totale = v; prima = ''; continue }
+      if (scarta.test(r)) { prima = ''; continue }
+      const t = q ? r.slice(0, q.index).trim() : r, nome = NOME.test(t), lin = linea(t), s = scelta(t), ov = segno(t);
+      // titolo della partita: due squadre sulla stessa riga o su due righe di seguito
+      if (lin === null && !nome) {
+        const p = trovaPartita(t, partite) || prima && trovaPartita(prima + ' ' + t, partite);
+        if (p) { if (!B || B.partita || B.voci.length) nuovo(p); else B.partita = p; if (q) B.quota = +q[1]; prima = ''; continue }
+        const no = altraPartita(t, prima, partite);
+        if (no) { nuovo(null); B.nome = no; if (q) B.quota = +q[1]; prima = ''; continue }
+        if (s === undefined || s === null) prima = t;
+      }
+      if (q && !nome && lin === null && !s) { blocco().quota = +q[1]; continue }
+      const aperta = cur && !cur.fatta;
+      if (s && lin === null && !(nome && !/^(GOAL|GOL|NOGOL|NOGOAL|GG|NG)$/.test(s))) { if (aperta) { cur.scelta = s; if (/OVER|UNDER/.test(s)) cur.segno = s.toLowerCase(); cur.fatta = cur.linea !== null || SENZA.test(cur.testo); if (q) cur.quota = +q[1] } continue }
+      const unisci = aperta && !(nome && NOME.test(cur.testo)) && !(lin !== null && cur.linea !== null) && !(ov && cur.segno) && (nome || lin !== null || ov || /^(E |SUBIT|COMMESS|FATT|IN PORTA|PORTA|TOTAL|SQUADRA|CASA|OSPITE|TEMPO|1T|2T|PRIMO|SECONDO|NELLO|SPECCHIO|GIOCATORE)/.test(t));
+      if (unisci) { cur.testo += ' ' + t; cur.righe += ' ' + r0; cur.linea ??= lin; cur.segno ||= ov }
+      else if (nome || lin !== null) { cur = {testo: t, righe: r0, linea: lin, segno: ov, sopra: sola}; blocco().voci.push(cur) }
+      else { if (!s && t.length > 2) sola = t; continue }
+      if (q) cur.quota = +q[1];
+      if (cur.linea !== null && cur.segno && NOME.test(cur.testo) && !/U\s*\/\s*[O0]/i.test(cur.righe)) cur.fatta = true;
+      sola = '';
+    }
+    return {blocchi: out.filter(b => b.voci.length), totale};
+  }
+
+  // la statistica chiesta da una voce
+  function statistica(t, giocatore) {
+    const tempo = /\b1 ?T\b|1° ?T|PRIMO TEMPO|1° TEMPO/.test(t) ? 1 : /\b2 ?T\b|2° ?T|SECONDO TEMPO|2° TEMPO/.test(t) ? 2 : 0;
+    if (/ASSIST|PARATE|FUORIGIOCO|PASSAGGI|CROSS/.test(t)) return null;
+    if (/CORNER|ANGOL/.test(t)) return giocatore ? null : 'corner' + (tempo || '');
+    if (tempo) return null;
+    if (/FALL/.test(t)) { const s = /SUBIT/.test(t), f = /COMMESS|FATT/.test(t); return s && f || /SOMMA/.test(t) ? 'somma' : s ? 'subiti' : giocatore ? 'commessi' : 'falli' }
+    if (/\bTIR[IO]\b/.test(t)) return /PORTA|SPECCHIO/.test(t) ? 'porta' : 'tiri';
+    if (/CONTRAST|TACKLE/.test(t)) return giocatore ? 'tackle' : null;
+    if (/CARTELLIN|AMMONI|GIALL/.test(t)) return giocatore ? 'gialli' : 'cartellini';
+    if (giocatore) return null;
+    if (/\bGG\b|\bNG\b|NO ?GOA?L/.test(t)) return 'gg';
+    if (/ESITO|1X2|DOPPIA/.test(t)) return 'esito';
+    if (/\bGOA?L\b|\bRETI\b/.test(t)) return 'gol';
+    return null;
+  }
+  const VUOTE = new Set(('OVER UNDER SOMMA FALLI FALLO COMMESSI COMMESSO SUBITI SUBITO FATTI FATTO TIRI TIRO TOTALI TOTALE IN PORTA NELLO SPECCHIO CORNER CALCI CALCIO ANGOLO ANGOLI SQUADRA CASA OSPITE TRASFERTA TEMPO PRIMO SECONDO CONTRASTI CONTRASTO TACKLE TACKLES VINTI VINTO RIUSCITI CARTELLINI CARTELLINO GIALLI GIALLO AMMONITO AMMONITI AMMONIZIONE AMMONIZIONI GOL GOAL NOGOL NOGOAL RETI ESITO FINALE DOPPIA CHANCE MATCH PARTITA NUMERO GIOCATORE PIU MENO ALMENO DI DEL DELLA DELLO DA NEL NELLA CON PER UN UNA LA LE IL LO GLI E O SI NO SARA GG NG ENTRAMBE SEGNANO SEGNA MARCATORE DUO COMBO TEMPI REGOLAMENTARI INCONTRO').split(' '));
+  function chi(testo, rosa) { // rosa = [{id, nome, corto, l, undici}]
+    const P = parole(testo.replace(/\bU ?[\/|] ?[O0]+\b/g, ' ')).filter(x => !VUOTE.has(x) && !/^\d+T?$/.test(x) && !/^[1X2]{2,3}$/.test(x));
+    let best = null, b = 0;
+    if (P.length) for (const g of rosa) {
+      const N = parole(g.nome), cog = N.filter(x => x.length > 1), ini = N.filter(x => x.length === 1), C = parole(g.corto || '').filter(x => x.length > 1);
+      let v = 0, resto = P.slice();
+      for (const c of new Set([...cog, ...C])) { const i = resto.findIndex(y => uguali(c, y)); if (i >= 0) { v += resto[i] === c ? 10 : 8; resto.splice(i, 1) } else if (cog.includes(c)) v -= 4 }
+      if (v < 6) continue;
+      for (const i of ini) v += resto.some(y => y[0] === i) ? 4 : resto.length ? -4 : 0;
+      if (g.undici) v += 1;
+      if (v > b) { b = v; best = g }
+    }
+    return {giocatore: best, resto: P.filter(x => x.length >= 3)};
+  }
+  function interpreta(v, p, rosa) {
+    const t = v.testo, P = parole(t), u = {righe: v.righe, linea: v.linea, segno: v.segno, quota: v.quota || null};
+    let lato = /SQUADRA 1|SQUADRA CASA|\bCASA\b/.test(t) ? 'n' : /SQUADRA 2|OSPITE|TRASFERTA/.test(t) ? 'c' : null;
+    if (!lato && p) { const a = squadraIn(p.casa, P), c = squadraIn(p.trasferta, P); if (!a !== !c) lato = a ? 'n' : 'c' }
+    if (/MARCATOR|\bSEGNA\b/.test(t)) return {...u, errore: 'Per questa voce non ho i numeri.'};
+    const s0 = statistica(t, false);
+    let g = null;
+    if (!lato || /AMMONI|SOMMA|SUBIT|COMMESS/.test(t)) {
+      let x = chi(t, rosa); if (!x.giocatore && !x.resto.length && v.sopra && !/^corner|^gol|^esito|^gg/.test(s0 || '')) { const y = chi(v.sopra, rosa); if (y.giocatore) x = y }
+      g = x.giocatore;
+      if (!g && !lato && x.resto.length && !squadraIn(p?.casa || '-', P)) return {...u, errore: 'Non trovo questo giocatore nelle due rose.'};
+      if (g) lato = g.l;
+    }
+    u.tipo = g ? 'giocatore' : lato ? 'squadra' : 'totale'; u.lato = lato; u.giocatore = g; u.voce = statistica(t, !!g);
+    if (!u.voce || u.voce === 'somma' && !g || u.voce === 'subiti' && !g) return {...u, errore: 'Per questa voce non ho i numeri.'};
+    if (u.voce === 'esito') { const e = (v.scelta || t.match(/\b(1X|X2|12|1|X|2)$/)?.[1] || ''); if (!/^(1X|X2|12|1|X|2)$/.test(e)) return {...u, errore: 'Non capisco quale esito.'}; return {...u, tipo: 'totale', scelta: e} }
+    if (u.voce === 'gg') return {...u, tipo: 'totale', scelta: /^(NO|NOGOL|NOGOAL|NG)$/.test(v.scelta || '') || !v.scelta && /\bNG\b|NO ?GOA?L$/.test(t) ? 'no' : 'si'};
+    if (u.voce === 'gialli' && u.linea === null) { u.linea = .5; u.segno = v.scelta === 'NO' ? 'under' : 'over' }
+    if (u.linea === null) return {...u, errore: 'Manca il numero, per esempio 1.5.'};
+    if (!u.segno) return {...u, errore: 'Manca over o under.'};
+    return u;
+  }
+  return {blocchi, quotaTotale, interpreta, trovaPartita, statistica, chi, piatto};
+})();
+if (typeof module !== 'undefined') module.exports = LeggiGiocata;
+// ==== La tua giocata: foto o testo, percentuale di ogni voce e di tutte insieme (richiesta di Andre, 26/12/2026) ====
+// In prova: la sezione si vede solo aprendo il sito con ?giocata
+const GIOCATA_SI = /[?&]giocata\b/.test(location.search);
+if (GIOCATA_SI) { PP.splice(2, 0, 'giocata'); document.documentElement.classList.add('con-giocata'); $('n-giocata').hidden = false }
+const VOCI_GI = {commessi: 'falli fatti', subiti: 'falli subiti', somma: 'falli fatti e subiti', tiri: 'tiri', porta: 'tiri in porta', tackle: 'tackle vinti', gialli: 'cartellini', corner: 'corner', corner1: 'corner nel primo tempo', corner2: 'corner nel secondo tempo', falli: 'falli fatti', cartellini: 'cartellini', gol: 'gol'};
+const testoSicuro = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+const perc = p => p > 0 && p < .01 ? 'meno dell\'1%' : Math.min(99, Math.round(p * 100)) + '%';
+let giRisultato = null, giQuota = null, giConto = 0;
+
+// ---- lettura della foto, tutta sul telefono: i file in ocr/ si scaricano solo la prima volta ----
+let lettore = null;
+const carattere = () => lettore ||= (async () => {
+  if (!window.Tesseract) await new Promise((si, no) => { const s = document.createElement('script'); s.src = 'ocr/tesseract.min.js'; s.onload = si; s.onerror = () => { s.remove(); no(Error('rete')) }; document.head.append(s) });
+  const qui = new URL('ocr', document.baseURI).href, w = await Tesseract.createWorker('ita', 1, {workerPath: qui + '/worker.min.js', corePath: qui, langPath: qui, workerBlobURL: false, errorHandler: () => {}});
+  await w.setParameters({tessedit_pageseg_mode: '6'});
+  return w;
+})().catch(x => { lettore = null; throw x });
+async function leggiFoto(file) {
+  const u = URL.createObjectURL(file), im = new Image(); im.src = u;
+  try { await im.decode() } catch { throw Error('Non riesco ad aprire questa immagine. Prova con uno screenshot.') } finally { URL.revokeObjectURL(u) }
+  const L = im.naturalWidth, H = im.naturalHeight, k = Math.min(L < 900 ? 1170 / L : 1, 1600 / Math.min(L, H), Math.sqrt(8e6 / (L * H)));
+  const c = document.createElement('canvas'); c.width = Math.round(L * k); c.height = Math.round(H * k);
+  const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0, c.width, c.height);
+  // in grigio e sempre scuro su chiaro: si legge molto meglio
+  const d = x.getImageData(0, 0, c.width, c.height), a = d.data; let s = 0;
+  for (let i = 0; i < a.length; i += 4) s += a[i] = .3 * a[i] + .59 * a[i + 1] + .11 * a[i + 2];
+  const gira = s / (a.length / 4) < 128;
+  for (let i = 0; i < a.length; i += 4) a[i] = a[i + 1] = a[i + 2] = gira ? 255 - a[i] : a[i];
+  x.putImageData(d, 0, 0);
+  let w; try { w = await carattere() } catch { throw Error('Non riesco a scaricare il lettore. Controlla la connessione e riprova, oppure scrivi le voci qui sotto.') }
+  return (await w.recognize(c)).data.text;
+}
+
+// ---- numeri delle ultime dieci ----
+const IDX = {commessi: g => g[4], subiti: g => g[5], somma: g => g[4] === null ? null : g[4] + g[5], tiri: g => g[8], porta: g => g[9], gialli: g => g[6] === null ? null : Math.min(1, g[6] + g[7])};
+const sommaGara = (s, f) => { const G = s.giocatori.map(g => Calcolo.conta(g.g).gare); return s.avversari.map((_, i) => { const v = G.map(g => g[i]).filter(Array.isArray).map(f).filter(Number.isFinite); return v.length ? v.reduce((a, b) => a + b, 0) : null }) };
+function serie(s, voce, contro) { // contro = quanto ha concesso
+  const c = contro ? '_subiti' : '', q = (k, i) => s.avversari.map(g => g[k + c]?.[i] ?? null);
+  if (voce === 'tiri') return q('tiri', 0);
+  if (voce === 'porta') return q('tiri', 1);
+  if (/^corner/.test(voce)) return q('corner', +voce[6] || 0);
+  if (voce === 'falli') return sommaGara(s, g => g[contro ? 5 : 4]);
+  if (voce === 'cartellini') return contro ? null : sommaGara(s, g => g[6] === null ? null : g[6] + g[7]);
+  if (voce === 'gol') return s.avversari.map(g => { const m = /^(\d+)-(\d+)/.exec(g.ris || ''); return m ? +m[!!g.casa !== !!contro ? 1 : 2] : null });
+}
+const attesaDi = (a, l, voce) => {
+  // i falli concessi si contano da quelli subiti, che sono il 5% in meno di quelli fischiati (mani, proteste)
+  const o = l === 'n' ? 'c' : 'n', coppie = (s, v, gira) => (v || []).map((x, i) => [x, s.avversari[i].casa !== gira]).filter(x => x[0] !== null).map(([x, c]) => [gira && voce === 'falli' ? x * 1.052 : x, c]), f = coppie(a[l], serie(a[l], voce), false);
+  return f.length < 3 ? null : Giocata.attesa(voce, f, coppie(a[o], serie(a[o], voce, true), true), l === 'n');
+};
+const RUOLO = {Difensori: 'D', Centrocampisti: 'C', Attaccanti: 'A'};
+const versoLinea = u => u.segno === 'under' ? x => x < u.linea : x => x > u.linea;
+// aggiunge a una voce letta: p = probabilità, righe = [{chi, v, si}], note
+function calcolaVoce(u, a, T) {
+  const giu = u.segno === 'under', o = {...u, note: []}, verso = p => giu ? 1 - p : p, cosa = `${giu ? 'meno' : 'più'} di ${String(u.linea).replace('.', ',')} ${VOCI_GI[u.voce]}`, si = versoLinea(u);
+  if (u.tipo === 'giocatore') {
+    const s = a[u.lato], g = s.giocatori.find(x => x.id === u.giocatore.id), gare = Calcolo.conta(g.g).gare;
+    const v = gare.map((m, i) => !Array.isArray(m) || m[0] === null && m[4] === null ? null : u.voce === 'tackle' ? (() => { const P = T[s.avversari[i]?.url?.split('mid=')[1]]; return P ? (P[g.id] || [0])[0] : null })() : IDX[u.voce](m)), ok = v.filter(x => x !== null);
+    o.titolo = g.nome; o.cosa = u.voce === 'gialli' ? (giu ? 'non prende cartellini' : 'prende un cartellino') : cosa; o.sq = s;
+    if (g.reparto === 'Portieri') return {...o, errore: 'Per i portieri non faccio stime.'};
+    if (!ok.length) return {...o, errore: 'Non ha giocato nelle ultime dieci partite lette.'};
+    const dentro = s.undici.includes(g.id);
+    o.p = verso(Giocata.giocatore(u.voce, ok, RUOLO[g.reparto] || 'C', u.linea, dentro)); o.righe = [{v, si}]; o.media = Giocata.media(ok);
+    if (!dentro) o.note.push(s.fonte === 'ufficiale' ? 'Non è tra gli undici ufficiali: può entrare solo dalla panchina.' : 'Non è tra gli undici previsti.');
+    if (g.assenza) o.note.push('È segnalato assente: ' + testoSicuro(g.assenza) + '.');
+    if (ok.length < 4) o.note.push(`Pochi dati: ${ok.length === 1 ? 'una sola partita' : ok.length + ' partite'}.`);
+    if (dentro && /commessi|subiti|somma/.test(u.voce)) {
+      const d = Calcolo.proposta(a).duelli.find(x => x[u.lato === 'n' ? 0 : 1] === g.id), b = d && a[u.lato === 'n' ? 'c' : 'n'].giocatori.find(x => x.id === d[u.lato === 'n' ? 1 : 0]);
+      if (b) { const k = Calcolo.conta(b.g), i = u.voce === 'commessi' ? 5 : 4; if (k.ha(i)) o.fronte = `Di fronte: ${testoSicuro(b.nome)}, ${z(k.m(i))} falli ${i === 5 ? 'subiti' : 'fatti'} a gara` }
+    }
+    return o;
+  }
+  if (u.tipo === 'squadra') {
+    const s = a[u.lato], v = serie(s, u.voce), mu = attesaDi(a, u.lato, u.voce);
+    o.titolo = s.nome; o.cosa = cosa; o.sq = s;
+    if (mu === null) return {...o, errore: 'Mancano i numeri di questa squadra.'};
+    return {...o, p: verso(Giocata.squadra(u.voce, mu, u.linea)), righe: [{v, si}], media: Giocata.media(v.filter(x => x !== null))};
+  }
+  const voce = /esito|gg/.test(u.voce) ? 'gol' : u.voce, A = attesaDi(a, 'n', voce), B = attesaDi(a, 'c', voce);
+  o.titolo = 'Tutta la partita';
+  if (A === null || B === null) return {...o, titolo: 'Tutta la partita', errore: 'Mancano i numeri delle squadre.'};
+  let f;
+  if (u.voce === 'esito') { f = (i, j) => u.scelta.includes(i > j ? '1' : i === j ? 'X' : '2'); o.titolo = 'Esito'; o.cosa = {1: 'vince ' + a.n.nome, X: 'pareggio', 2: 'vince ' + a.c.nome, '1X': a.n.nome + ' non perde', X2: a.c.nome + ' non perde', 12: 'non finisce pari'}[u.scelta] }
+  else if (u.voce === 'gg') { f = (i, j) => (i > 0 && j > 0) === (u.scelta === 'si'); o.cosa = u.scelta === 'si' ? 'segnano tutte e due' : 'non segnano tutte e due' }
+  else { f = (i, j) => si(i + j); o.cosa = cosa }
+  if (u.voce === 'falli') o.note2 = 'I falli degli avversari sono contati da quelli subiti: può mancarne qualcuno.';
+  o.p = /esito|gg/.test(u.voce) ? Giocata.coppia('gol', A, B, f, 15) : verso(Giocata.totale(u.voce, A, B, u.linea));
+  o.righe = ['n', 'c'].map(l => { const x = serie(a[l], voce), y = serie(a[l], voce, true); return y && {chi: a[l], v: x.map((n, i) => n === null || y[i] === null ? null : voce === 'gol' ? n + '-' + y[i] : n + y[i]), ok: x.map((n, i) => l === 'n' ? f(n, y[i]) : f(y[i], n))} }).filter(Boolean);
+  return o;
+}
+
+async function analizzaGiocata(testo) {
+  const n = ++giConto, PG = cal.leghe.flatMap(l => l.giornate.flatMap(g => g.partite.filter(p => p.analisi).map(p => ({...p, k: l.chiave})))), r = LeggiGiocata.blocchi(testo, PG), out = [];
+  for (const b of r.blocchi) {
+    const p = b.partita; if (!p) { out.push({nome: b.nome, voci: b.voci}); continue }
+    let a, T = {};
+    try { lette[p.k] ||= dati(p.k); a = (await lette[p.k])[p.id] } catch (x) { delete lette[p.k]; throw x }
+    if (!a) { out.push({nome: p.casa + ' - ' + p.trasferta, voci: b.voci}); continue }
+    a = structuredClone(a); for (const l of LL) a[l].avversari ||= [];
+    if (/CONTRAST|TACKLE/i.test(testo)) T = await dati('tackle-' + p.k).catch(() => ({}));
+    const rosa = LL.flatMap(l => a[l].giocatori.map(g => ({id: g.id, nome: g.nome, corto: g.corto, l, undici: a[l].undici.includes(g.id)})));
+    out.push({p, a, voci: b.voci.map(v => { const u = LeggiGiocata.interpreta(v, p, rosa); return u.errore ? u : calcolaVoce(u, a, T) })});
+  }
+  if (n !== giConto) return;
+  giRisultato = {out}; giQuota = LeggiGiocata.quotaTotale(r); disegnaGiocata();
+}
+const casella = (x, ok) => x === null || x === undefined ? '<i class="no" aria-label="non c\'è il dato">–</i>' : `<i${ok ? ' class="si"' : ''}>${x}</i>`;
+function voceGi(o) {
+  if (o.errore) return `<div class="gi-v"><div class="gi-cima"><div><b>${o.titolo ? testoSicuro(o.titolo) : 'Non calcolata'}</b><small>${testoSicuro(o.righe && typeof o.righe === 'string' ? o.righe : o.cosa || '')}</small></div><strong class="nd">?</strong></div><p class="gi-err">${o.errore}</p></div>`;
+  const R = o.righe.map(r => { const ok = r.ok || r.v.map(x => x !== null && r.si(x)), n = r.v.filter(x => x !== null).length, k = r.v.filter((x, i) => x !== null && ok[i]).length; return `<div class="gi-r"><span>${r.chi ? testoSicuro(r.chi.nome) + ': ' : ''}uscita ${k} su ${n}${o.media !== undefined ? `, media ${z(o.media)}` : ''}</span><div class="gi-c">${r.v.map((x, i) => casella(x, ok[i])).join('')}</div></div>` }).join('');
+  return `<div class="gi-v"><div class="gi-cima"><div><b>${o.sq ? sq(testoSicuro(o.titolo), o.sq.colori) : o.titolo}</b><small>${testoSicuro(o.cosa)}</small></div><strong>${perc(o.p)}</strong></div>${R}${o.fronte || o.note2 ? `<p class="tenue">${o.fronte || o.note2}</p>` : ''}${o.note.map(x => `<p class="gi-err">${x}</p>`).join('')}</div>`;
+}
+function confrontoQuota(p) {
+  if (!giQuota || giQuota <= 1) return 'Scrivi la quota per il confronto.';
+  const q = 1 / giQuota, r = p / q;
+  return `Una quota di ${String(giQuota.toFixed(2)).replace('.', ',')} corrisponde al <b>${perc(q)}</b>. ` + (r < .9 ? 'Per i numeri è meno probabile di quanto dice la quota.' : r > 1.1 ? 'Per i numeri è più probabile di quanto dice la quota.' : 'I numeri sono in linea con la quota.');
+}
+function disegnaGiocata() {
+  const box = $('gi-esito'); if (!giRisultato) { box.innerHTML = ''; return }
+  const {out} = giRisultato, V = out.flatMap(b => b.p ? b.voci : b.voci.map(() => ({errore: 1}))), buone = V.filter(v => !v.errore), male = V.length - buone.length;
+  if (!V.length) { box.innerHTML = '<div class="car"><h2>Non ho riconosciuto nessuna voce</h2><p>Controlla il testo qui sopra: serve il nome delle due squadre, poi una voce per riga, per esempio "Iwobi over 0.5 falli commessi".</p></div>'; return }
+  const p = buone.reduce((t, v) => t * v.p, 1), debole = buone.slice().sort((a, b) => a.p - b.p)[0];
+  const stessi = buone.some((v, i) => v.giocatore && buone.some((w, j) => j < i && w.giocatore?.id === v.giocatore.id));
+  box.innerHTML = (buone.length ? `<div class="car gi-tot"><h2>${V.length === 1 ? 'La tua voce' : buone.length === V.length ? `Tutte e ${V.length} insieme` : `${buone.length} ${buone.length === 1 ? 'voce' : 'voci'} su ${V.length}`}</h2><div class="gi-num"><strong>${p < .01 ? '&lt;1%' : perc(p)}</strong><span>${p >= .95 ? 'quasi sempre' : p < .005 ? 'meno di 1 volta su 200' : `circa 1 volta su ${String(1 / p < 3 ? (1 / p).toFixed(1) : Math.round(1 / p)).replace('.', ',')}`}</span></div>`
+    + (male ? `<p class="gi-err">${male === 1 ? 'Una voce non è nel conto' : male + ' voci non sono nel conto'}: la percentuale vera è più bassa e non la confronto con la quota.</p>` : `<label class="gi-q">Quota <input id="gi-quota" inputmode="decimal" autocomplete="off" value="${giQuota ? String(giQuota.toFixed(2)).replace('.', ',') : ''}" placeholder="2,70"></label><p id="gi-conf">${confrontoQuota(p)}</p>`)
+    + (buone.length > 1 ? `<p>La voce più debole: <b>${testoSicuro(debole.titolo)}</b>, ${testoSicuro(debole.cosa)}, ${perc(debole.p)}.</p>` : '') + (stessi ? '<p class="tenue">Ci sono più voci sullo stesso giocatore, quindi il totale è approssimato.</p>' : '') + '</div>' : '')
+    + out.map(b => b.p ? `<div class="car gi-p"><button class="di" data-n="${b.p.id}">${testoSicuro(b.p.casa)} - ${testoSicuro(b.p.trasferta)}, ${quando(b.p.data).replace('<br>', ' alle ')}</button>${b.voci.map(voceGi).join('')}</div>` : `<div class="car gi-p"><b>${b.nome ? testoSicuro(b.nome) : 'Partita non trovata'}</b><p class="gi-err">${b.nome ? 'Non è tra le partite che ho letto' : 'Scrivi i nomi delle due squadre nella prima riga'}: ${b.voci.length === 1 ? 'una voce non calcolata' : b.voci.length + ' voci non calcolate'}.</p></div>`).join('')
+    + '<p class="tenue gi-leg">Ogni casella è una partita, dalla più recente. È scura quando la voce sarebbe uscita.</p>';
+}
+async function avviaGiocata() {
+  const t = $('gi-testo').value; if (!t.trim()) return dico('Scegli una foto o scrivi la giocata.');
+  $('gi-vai').disabled = true;
+  try { await analizzaGiocata(t); if (GIOCATA_SI) memoria.scrivi('giocata', t); $('gi-esito').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}) } catch (x) { dico(x.message) }
+  $('gi-vai').disabled = false;
+}
+// dal testo letto nella foto restano solo le righe utili, da correggere a mano se serve
+function ripulisci(t) {
+  const PG = cal.leghe.flatMap(l => l.giornate.flatMap(g => g.partite)), r = LeggiGiocata.blocchi(t, PG), q = LeggiGiocata.quotaTotale(r);
+  if (!r.blocchi.length) return t.trim();
+  return r.blocchi.map(b => [b.partita ? b.partita.casa + ' - ' + b.partita.trasferta : b.nome || '', ...b.voci.map(v => { const s = v.righe.replace(/\s+/g, ' ').trim(), o = v.scelta || v.segno?.toUpperCase(); return (v.sopra && !/[A-Z]{3}.*(FALL|TIR|CONTR|TACK|CART)/i.test(s) ? v.sopra + ' ' : '') + (/\bU\s*[\/|]\s*[O0]+/i.test(s) && v.segno ? s.replace(/\bU\s*[\/|]\s*[O0]+/i, v.segno.toUpperCase()) : o && !new RegExp('\\b' + o + '\\b', 'i').test(s) ? s + ' ' + o : s) + (v.quota ? ' ' + v.quota.toFixed(2) : '') })].filter(Boolean).join('\n')).join('\n') + (q ? '\nQuota totale ' + q.toFixed(2) : '');
+}
+$('gi-file').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const st = t => $('gi-stato').textContent = t, normale = 'La foto resta sul tuo telefono: non viene inviata a nessuno.';
+  $('gi-file').disabled = true; $('gi-foto').classList.add('legge'); $('gi-foto-t').textContent = 'Leggo la foto…'; st(lettore ? normale : 'La prima volta scarico il lettore, circa 4 MB.');
+  try { const t = await leggiFoto(f); $('gi-testo').value = ripulisci(t); st('Ho scritto qui sotto quello che ho letto: se qualcosa non va, correggilo e tocca Analizza.'); altezza(); await avviaGiocata() }
+  catch (x) { st(x.message) }
+  $('gi-file').disabled = false; $('gi-foto').classList.remove('legge'); $('gi-foto-t').textContent = 'Scegli un\'altra foto';
+});
+const altezza = () => { const t = $('gi-testo'); t.style.height = 'auto'; t.style.height = Math.min(420, t.scrollHeight + 4) + 'px' };
+$('gi-testo').addEventListener('input', altezza);
+$('gi-vai').onclick = avviaGiocata;
+$('gi-via').onclick = () => { $('gi-testo').value = ''; giRisultato = giQuota = null; giConto++; memoria.togli('giocata'); disegnaGiocata(); altezza(); $('gi-stato').textContent = 'La foto resta sul tuo telefono: non viene inviata a nessuno.' };
+document.addEventListener('input', e => { if (e.target.id === 'gi-quota') { giQuota = parseFloat(e.target.value.replace(',', '.')) || null; $('gi-conf').innerHTML = confrontoQuota(giRisultato.out.flatMap(b => b.voci).reduce((t, v) => t * v.p, 1)) } });
+const paginaSenzaGiocata = pagina;
+pagina = async p => { await paginaSenzaGiocata(p); if (GIOCATA_SI && !$('p-giocata').hidden && !$('gi-testo').value) { const t = memoria.leggi('giocata'); if (t) { $('gi-testo').value = t; altezza() } } };
 addEventListener('hashchange', () => pagina(location.hash.slice(1)));
 pagina(location.hash.slice(1));
 
