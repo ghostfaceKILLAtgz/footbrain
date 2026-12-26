@@ -842,9 +842,21 @@ const Giocata = (() => {
   const tutte = (mu, r, n) => Array.from({length: n}, (_, k) => quanti(mu, r, k));
   const over = (mu, r, linea) => 1 - somma(tutte(mu, r, Math.floor(linea) + 1));
   // valori = una cifra per ogni partita giocata; ruolo = D, C o A
-  function giocatore(voce, valori, ruolo, linea, titolare = true) {
-    const p = GI[voce], S = p.a + somma(valori), mu = S / (p.a / p[ruolo] + valori.length) * (titolare ? p.c : 1);
+  function giocatore(voce, valori, ruolo, linea, titolare = true, zona = 1) {
+    const p = GI[voce], S = p.a + somma(valori), mu = S / (p.a / p[ruolo] + valori.length) * (titolare ? p.c : 1) * zona;
     return over(mu, 1 / (1 / S + 1 / p.d), linea);
+  }
+  // Avversari di zona (idea di Andre): contano tutti quelli che giocano vicino al giocatore, di più i più vicini, e si guarda quanto concedono rispetto al loro ruolo.
+  // Provato a metà incrociate su 472 squadre in campo (tool/verifica-zona.js): più preciso del solo uomo di fronte e di nessun avversario. Sui cartellini non serve.
+  const PERSE = {D: 1.824, C: 2.962, A: 3.281, a: 9}; // contrasti a terra persi
+  const CONTRO = {subiti: ['commessi', 1], commessi: ['subiti', .5], somma: ['somma', 1], terra: ['perse', .85]};
+  const vicino = (a, b) => Math.exp(-(((a[0] - (100 - b[0])) / 25) ** 2) - ((a[1] + b[1] - 57) / 18) ** 2);
+  // qui = posizione del giocatore; avversari = [{pos, ruolo, valori}] senza portiere, ognuno dal suo lato del campo
+  function zona(voce, qui, avversari) {
+    const [k, peso] = CONTRO[voce] || []; if (!k) return null;
+    const p = k === 'perse' ? PERSE : GI[k]; let n = 0, d = 0;
+    const chi = avversari.map(o => { const w = vicino(qui, o.pos), m = p[o.ruolo]; n += w * (somma(o.valori) + p.a * m) / (o.valori.length + p.a); d += w * m; return {o, w} }).sort((a, b) => b.w - a.w);
+    return d > 1e-9 ? {fattore: (n / d) ** peso, chi: chi.filter((x, i) => i < 3 && x.w > .3 * chi[0].w && x.w > .05).map(x => x.o)} : null;
   }
   // fatti = [[valore, in casa?]] della squadra; subiti = [[valore, in casa chi lo ha fatto?]] concessi dall'avversario
   function attesa(voce, fatti, subiti, casa) {
@@ -856,7 +868,7 @@ const Giocata = (() => {
   // partita intera: la somma delle due attese è troppo estrema (nelle prove usciva più spesso il contrario), quindi si avvicina alla media
   const VERSO = {tiri: .4, porta: .4, corner: .4, corner1: .4, corner2: .4, gol: .2, falli: 0, cartellini: 0};
   const totale = (voce, a, b, linea) => { const t = a + b, k = (t * (1 - VERSO[voce]) + 2 * SQ[voce].m * VERSO[voce]) / t; return coppia(voce, a * k, b * k, (i, j) => i + j > linea) };
-  return {GI, totale, SQ, giocatore, attesa, squadra, coppia, media};
+  return {GI, totale, zona, CONTRO, SQ, giocatore, attesa, squadra, coppia, media};
 })();
 if (typeof module !== 'undefined') module.exports = Giocata;
 // ==== Dal testo di una giocata alle voci: partita, giocatore o squadra, statistica, linea, over/under, quota. Nessuna pagina: usato dall'app e da tool/verifica-lettura-giocata.js ====
@@ -1062,9 +1074,14 @@ function calcolaVoce(u, a, T) {
     if (!dentro) o.note.push(s.fonte === 'ufficiale' ? 'Non è tra gli undici ufficiali: può entrare solo dalla panchina.' : 'Non è tra gli undici previsti.');
     if (g.assenza) o.note.push('È segnalato assente: ' + testoSicuro(g.assenza) + '.');
     if (ok.length < 4) o.note.push(`Pochi dati: ${ok.length === 1 ? 'una sola partita' : ok.length + ' partite'}.`);
-    if (dentro && /commessi|subiti|somma/.test(u.voce)) {
-      const d = Calcolo.proposta(a).duelli.find(x => x[u.lato === 'n' ? 0 : 1] === g.id), b = d && a[u.lato === 'n' ? 'c' : 'n'].giocatori.find(x => x.id === d[u.lato === 'n' ? 1 : 0]);
-      if (b) { const k = Calcolo.conta(b.g), i = u.voce === 'commessi' ? 5 : 4; if (k.ha(i)) o.fronte = `Di fronte: ${testoSicuro(b.nome)}, ${z(k.m(i))} falli ${i === 5 ? 'subiti' : 'fatti'} a gara` }
+    if (dentro) {
+      const e = a[u.lato === 'n' ? 'c' : 'n'], P = [s, e].map(x => Calcolo.posizioni(x.modulo)), k = Giocata.CONTRO[u.voce]?.[0], conta = {commessi: g => g[4], subiti: g => g[5], somma: IDX.somma, perse: g => g[0] === null ? null : g[1] - g[0]}[k];
+      const Z = k && Giocata.zona(u.voce, P[0][s.undici.indexOf(g.id)], e.undici.map((id, i) => { const x = e.giocatori.find(y => y.id === id); return x && {g: x, pos: P[1][i], ruolo: RUOLO[x.reparto], valori: Calcolo.conta(x.g).gare.filter(Array.isArray).map(conta).filter(Number.isFinite)} }).filter(x => x && x.ruolo));
+      if (Z?.chi.length) {
+        const prima = o.p; o.p = verso(Giocata.giocatore(u.voce, ok, RUOLO[g.reparto] || 'C', u.linea, true, Z.fattore));
+        const [x, y] = [prima, o.p].map(v => Math.round(v * 100)), fa = {commessi: 'falli fatti', subiti: 'falli subiti', somma: 'falli fatti e subiti', perse: 'contrasti persi'}[k];
+        o.zona = {chi: Z.chi.map(c => ({nome: c.g.nome, v: c.valori.length ? z(Giocata.media(c.valori)) : 'n.d.'})), fa, frase: x === y ? `Non spostano la percentuale: resta ${y}%.` : `La percentuale ${y > x ? 'sale' : 'scende'} da ${x}% a <b>${y}%</b>.`};
+      }
     }
     return o;
   }
@@ -1106,7 +1123,7 @@ const casella = (x, ok) => x === null || x === undefined ? '<i class="no" aria-l
 function voceGi(o) {
   if (o.errore) return `<div class="gi-v"><div class="gi-cima"><div><b>${o.titolo ? testoSicuro(o.titolo) : 'Non calcolata'}</b><small>${testoSicuro(o.righe && typeof o.righe === 'string' ? o.righe : o.cosa || '')}</small></div><strong class="nd">?</strong></div><p class="gi-err">${o.errore}</p></div>`;
   const R = o.righe.map(r => { const ok = r.ok || r.v.map(x => x !== null && r.si(x)), n = r.v.filter(x => x !== null).length, k = r.v.filter((x, i) => x !== null && ok[i]).length; return `<div class="gi-r"><span>${r.chi ? testoSicuro(r.chi.nome) + ': ' : ''}uscita ${k} su ${n}${o.media !== undefined ? `, media ${z(o.media)}` : ''}</span><div class="gi-c">${r.v.map((x, i) => casella(x, ok[i])).join('')}</div></div>` }).join('');
-  return `<div class="gi-v"><div class="gi-cima"><div><b>${o.sq ? sq(testoSicuro(o.titolo), o.sq.colori) : o.titolo}</b><small>${testoSicuro(o.cosa)}</small></div><strong>${perc(o.p)}</strong></div>${R}${o.fronte || o.note2 ? `<p class="tenue">${o.fronte || o.note2}</p>` : ''}${o.note.map(x => `<p class="gi-err">${x}</p>`).join('')}</div>`;
+  return `<div class="gi-v"><div class="gi-cima"><div><b>${o.sq ? sq(testoSicuro(o.titolo), o.sq.colori) : o.titolo}</b><small>${testoSicuro(o.cosa)}</small></div><strong>${perc(o.p)}</strong></div>${R}${o.zona ? `<div class="gi-z"><span>Avversari nella sua zona, ${o.zona.fa} a gara</span><ul>${o.zona.chi.map(c => `<li>${testoSicuro(c.nome)} <b>${c.v}</b></li>`).join('')}</ul><p>${o.zona.frase}</p></div>` : ''}${o.note2 ? `<p class="tenue">${o.note2}</p>` : ''}${o.note.map(x => `<p class="gi-err">${x}</p>`).join('')}</div>`;
 }
 function confrontoQuota(p) {
   if (!giQuota || giQuota <= 1) return 'Scrivi la quota per il confronto.';
