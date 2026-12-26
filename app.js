@@ -948,7 +948,9 @@ const LeggiGiocata = (() => {
     if (tempo) return null;
     if (/FALL/.test(t)) { const s = /SUBIT/.test(t), f = /COMMESS|FATT/.test(t); return s && f || /SOMMA/.test(t) ? 'somma' : s ? 'subiti' : giocatore ? 'commessi' : 'falli' }
     if (/\bTIR[IO]\b/.test(t)) return /PORTA|SPECCHIO/.test(t) ? 'porta' : 'tiri';
-    if (/CONTRAST|TACKLE/.test(t)) return giocatore ? 'tackle' : null;
+    // "contrasti" = contrasti a terra vinti (scelta di Andre); i tackle solo se c'è scritto tackle
+    if (/CONTRAST/.test(t)) return giocatore ? 'terra' : null;
+    if (/TACKLE/.test(t)) return giocatore ? 'tackle' : null;
     if (/CARTELLIN|AMMONI|GIALL/.test(t)) return giocatore ? 'gialli' : 'cartellini';
     if (giocatore) return null;
     if (/\bGG\b|\bNG\b|NO ?GOA?L/.test(t)) return 'gg';
@@ -998,7 +1000,7 @@ const LeggiGiocata = (() => {
 if (typeof module !== 'undefined') module.exports = LeggiGiocata;
 // ==== La tua giocata: foto o testo, percentuale di ogni voce e di tutte insieme (richiesta di Andre, 26/12/2026) ====
 PP.splice(2, 0, 'giocata');
-const VOCI_GI = {commessi: 'falli fatti', subiti: 'falli subiti', somma: 'falli fatti e subiti', tiri: 'tiri', porta: 'tiri in porta', tackle: 'tackle vinti', gialli: 'cartellini', corner: 'corner', corner1: 'corner nel primo tempo', corner2: 'corner nel secondo tempo', falli: 'falli fatti', cartellini: 'cartellini', gol: 'gol'};
+const VOCI_GI = {commessi: 'falli fatti', subiti: 'falli subiti', somma: 'falli fatti e subiti', tiri: 'tiri', porta: 'tiri in porta', terra: 'contrasti a terra vinti', tackle: 'tackle vinti', gialli: 'cartellini', corner: 'corner', corner1: 'corner nel primo tempo', corner2: 'corner nel secondo tempo', falli: 'falli fatti', cartellini: 'cartellini', gol: 'gol'};
 const testoSicuro = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 const perc = p => p > 0 && p < .01 ? 'meno dell\'1%' : Math.min(99, Math.round(p * 100)) + '%';
 let giRisultato = null, giQuota = null, giConto = 0;
@@ -1028,7 +1030,7 @@ async function leggiFoto(file) {
 }
 
 // ---- numeri delle ultime dieci ----
-const IDX = {commessi: g => g[4], subiti: g => g[5], somma: g => g[4] === null ? null : g[4] + g[5], tiri: g => g[8], porta: g => g[9], gialli: g => g[6] === null ? null : Math.min(1, g[6] + g[7])};
+const IDX = {terra: g => g[0], commessi: g => g[4], subiti: g => g[5], somma: g => g[4] === null ? null : g[4] + g[5], tiri: g => g[8], porta: g => g[9], gialli: g => g[6] === null ? null : Math.min(1, g[6] + g[7])};
 const sommaGara = (s, f) => { const G = s.giocatori.map(g => Calcolo.conta(g.g).gare); return s.avversari.map((_, i) => { const v = G.map(g => g[i]).filter(Array.isArray).map(f).filter(Number.isFinite); return v.length ? v.reduce((a, b) => a + b, 0) : null }) };
 function serie(s, voce, contro) { // contro = quanto ha concesso
   const c = contro ? '_subiti' : '', q = (k, i) => s.avversari.map(g => g[k + c]?.[i] ?? null);
@@ -1093,7 +1095,7 @@ async function analizzaGiocata(testo) {
     try { lette[p.k] ||= dati(p.k); a = (await lette[p.k])[p.id] } catch (x) { delete lette[p.k]; throw x }
     if (!a) { out.push({nome: p.casa + ' - ' + p.trasferta, voci: b.voci}); continue }
     a = structuredClone(a); for (const l of LL) a[l].avversari ||= [];
-    if (/CONTRAST|TACKLE/i.test(testo)) T = await dati('tackle-' + p.k).catch(() => ({}));
+    if (/TACKLE/i.test(testo)) T = await dati('tackle-' + p.k).catch(() => ({}));
     const rosa = LL.flatMap(l => a[l].giocatori.map(g => ({id: g.id, nome: g.nome, corto: g.corto, l, undici: a[l].undici.includes(g.id)})));
     out.push({p, a, voci: b.voci.map(v => { const u = LeggiGiocata.interpreta(v, p, rosa); return u.errore ? u : calcolaVoce(u, a, T) })});
   }
