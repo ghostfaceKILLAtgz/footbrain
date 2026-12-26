@@ -186,11 +186,10 @@ header{padding-top:env(safe-area-inset-top)}
 @media(min-width:701px){#p-giocata{max-width:760px}}
 .gi-z{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--fondo);font-size:15px}.gi-z>span{color:var(--tenue)}.gi-z ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 16px}.gi-z p{margin:6px 0 0}
 /* LIVE */
-.lv-lista{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:0 16px}
-.lv-lista button{flex:none;width:172px;padding:10px 12px;text-align:left;font-weight:500;font-size:15px}.lv-lista button[aria-pressed=true]{border:2px solid var(--notte);padding:9px 11px}
-.lv-lista small{display:block;color:var(--rosso);font-weight:600;font-size:13px}.lv-lista button>span{display:flex;justify-content:space-between;gap:6px;margin-top:4px}.lv-lista .sq{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lv-lista .sq svg{width:14px;height:16px}
 .lv-tab{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;background:var(--notte);color:#fff;border-radius:16px;padding:16px 12px;margin-bottom:14px;text-align:center}
 .lv-tab>.sq{flex-direction:column;gap:6px;font:700 24px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;overflow-wrap:anywhere}.lv-tab>.sq svg{width:26px;height:auto}.lv-tab strong{display:block;font-size:46px;line-height:1.1;margin-top:4px;white-space:nowrap}
+button.lv-tab{position:relative;width:100%;border:0;font:inherit;color:#fff;padding:12px 12px 24px;margin-bottom:10px;scroll-margin-top:10px}button.lv-tab strong{font-size:38px}button.lv-tab>.sq{font-size:22px}button.lv-tab:focus-visible{outline:3px solid var(--giallo);outline-offset:2px}
+.lv-f{position:absolute;left:50%;bottom:4px;width:22px;height:22px;margin-left:-11px;fill:none;stroke:var(--giallo);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}[aria-expanded=true] .lv-f{transform:rotate(180deg)}.lv-dentro{margin-bottom:22px}
 .lv-p{display:inline-flex;align-items:center;gap:6px;background:var(--rosso);color:#fff;border-radius:20px;padding:3px 11px;font-weight:600;font-size:14px;white-space:nowrap}.lv-p.fine{background:var(--notte2)}.lv-p i{width:8px;height:8px;border-radius:50%;background:#fff;animation:lvp 1.6s infinite}@keyframes lvp{50%{opacity:.25}}
 .lv-seg{display:flex;width:100%;margin-bottom:14px}.lv-seg button{flex:1;padding:0 6px}
 .lv-s{margin:4px 0 8px;color:var(--tenue)}.lv-v{padding:11px 0;border-top:1px solid var(--linea)}.lv-c{display:flex;justify-content:space-between;align-items:center;gap:10px}.lv-c small{display:block;color:var(--tenue);font-size:15px;line-height:1.35}
@@ -201,8 +200,9 @@ header{padding-top:env(safe-area-inset-top)}
 .lv-t{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;text-align:center;align-items:center;padding:11px 0;border-top:1px solid var(--linea)}.lv-t b{font:700 26px/1 "Barlow Condensed","Arial Narrow",sans-serif}.lv-d{grid-column:1/-1;display:flex;gap:3px;height:8px;margin-top:7px}.lv-d i{border-radius:4px}.lv-d .zero{width:100%;background:#E4E9E5}
 .lv-ora{margin:12px 0 0}
 @media(prefers-reduced-motion:reduce){.lv-p i{animation:none}}
-@media(min-width:701px){#p-live{max-width:760px}.lv-lista,.lv-chips{margin-inline:0;padding-inline:0}}
+@media(min-width:701px){#p-live{max-width:760px}.lv-chips{margin-inline:0;padding-inline:0}}
 @media(max-width:350px){.lv-g{grid-template-columns:minmax(0,1.7fr) minmax(0,.7fr) 20px 62px;gap:7px}.lv-tab>.sq{font-size:20px}.lv-tab strong{font-size:38px}}
+@media(max-width:380px){button.lv-tab>.sq{font-size:19px;padding:0}button.lv-tab{padding-inline:6px}}
 /* Barra con le sei sezioni: icona sopra il nome, quella aperta in giallo (richiesta di Andre, 26/12/2026) */
 .barra>button{display:inline-flex;align-items:center;gap:8px}
 .barra>button .ic{display:flex;flex:none}

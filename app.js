@@ -1213,7 +1213,6 @@ const lvSomma = (s, l, k) => lvRosa(s, l).reduce((t, g) => t + lvV(s, k, g), 0);
 const lvGol = (s, l) => lvSomma(s, l, 'GOALS') + lvSomma(s, l === 'n' ? 'c' : 'n', 'GOALS_OWN');
 const lvSquadra = (s, l, voce) => ({tiri: () => lvSomma(s, l, 'SHOTS_TOTAL'), porta: () => lvSomma(s, l, 'SHOTS_ON_TARGET'), falli: () => lvSomma(s, l, 'FOULS_COMMITTED'), cartellini: () => lvSomma(s, l, 'CARDS_YELLOW') + lvSomma(s, l, 'CARDS_RED'), gol: () => lvGol(s, l)})[voce]?.() ?? null;
 const lvPronta = s => s && Object.keys(s.S.FOULS_COMMITTED || {}).length > 0;
-const lvTempo = s => !lvPronta(s) ? 'attesa' : s.fase === 3 ? 'finita' : s.min + '\'';
 
 // ---- la giocata salvata, voce per voce ----
 async function lvGiocata(p, a) {
@@ -1250,23 +1249,30 @@ function lvHtmlSquadre(a, s) {
   if (s.poss) R.unshift(['Possesso', ...s.poss]);
   return `<div class="car"><h2>Le squadre</h2>${R.map(([n, x, y]) => { const t = (parseFloat(x) + parseFloat(y)) || 0; return `<div class="lv-t"><b>${x}</b><span>${n}</span><b>${y}</b><div class="lv-d">${t ? `<i style="width:${parseFloat(x) / t * 100}%;background:${col.n}"></i><i style="width:${parseFloat(y) / t * 100}%;background:${col.c}"></i>` : '<i class="zero"></i>'}</div></div>` }).join('')}<p class="tenue lv-n">I corner non sono disponibili in diretta.</p></div>`;
 }
+// la testata col punteggio: con "aperta" sì o no diventa un tasto che apre e chiude la partita
+function lvScheda(p, aperta) {
+  const s = lvStato[p.id], ok = lvPronta(s), tasto = aperta !== undefined, el = tasto ? 'button' : 'div';
+  return `<${el} class="lv-tab"${tasto ? ` data-lv="${p.id}" aria-expanded="${aperta}"${aperta ? ' aria-controls="lv-aperta"' : ''}` : ''}><span class="sq">${cr(p.casa_colori)}${p.casa}</span><span class="lv-m"><span class="lv-p${s?.fase === 3 ? ' fine' : ''}">${ok ? s.fase === 3 ? 'Finita' : `<i></i>LIVE ${s.min}'` : 'In attesa'}</span><strong class="cond">${ok ? lvGol(s, 'n') + ' - ' + lvGol(s, 'c') : '–'}</strong></span><span class="sq">${cr(p.trasferta_colori)}${p.trasferta}</span>${tasto ? '<svg class="lv-f" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' : ''}</${el}>`;
+}
 async function lvDisegna() {
   if ($('p-live').hidden) return;
   const G = lvGare();
   if (!G.length) {
     const n = cal.leghe.flatMap(l => l.giornate.flatMap(g => g.partite)).filter(p => p.quando * 1000 > Date.now()).sort((a, b) => a.quando - b.quando)[0];
-    $('lv-gare').innerHTML = ''; $('lv-corpo').innerHTML = `<div class="car"><h2>Nessuna partita in corso</h2><p>${n ? `La prossima è <b>${n.casa} - ${n.trasferta}</b>, ${quando(n.data).replace('<br>', ' alle ')}.` : 'Le prossime partite arrivano con il prossimo aggiornamento.'}</p></div>`; return;
+    $('lv-corpo').innerHTML = `<div class="car"><h2>Nessuna partita in corso</h2><p>${n ? `La prossima è <b>${n.casa} - ${n.trasferta}</b>, ${quando(n.data).replace('<br>', ' alle ')}.` : 'Le prossime partite arrivano con il prossimo aggiornamento.'}</p></div>`; return;
   }
-  if (!G.some(p => p.id === lvScelta)) lvScelta = (G.find(p => new RegExp(p.casa, 'i').test(memoria.leggi('giocata') || '')) || G[0]).id;
-  const p = G.find(x => x.id === lvScelta), s = lvStato[p.id], giro = ++lvGiro, chipX = document.querySelector('.lv-chips')?.scrollLeft || 0;
-  $('lv-gare').innerHTML = G.length < 2 ? '' : `<div class="lv-lista" role="group" aria-label="Partite in corso">${G.map(x => { const t = lvStato[x.id], ok = lvPronta(t); return `<button data-lv="${x.id}" aria-pressed="${x === p}"><small>${lvTempo(t)}</small><span>${sq(x.casa, x.casa_colori)}<b>${ok ? lvGol(t, 'n') : '–'}</b></span><span>${sq(x.trasferta, x.trasferta_colori)}<b>${ok ? lvGol(t, 'c') : '–'}</b></span></button>` }).join('')}</div>`;
+  // una partita sola resta sempre aperta; con più partite ognuna è una scheda da toccare, aperta una alla volta
+  const sola = G.length < 2; if (sola) lvScelta = G[0].id; else if (!G.some(p => p.id === lvScelta)) lvScelta = null;
+  const p = G.find(x => x.id === lvScelta), s = p && lvStato[p.id], giro = ++lvGiro;
+  if (!p) { $('lv-corpo').innerHTML = G.map(x => lvScheda(x, false)).join(''); return }
   let a; try { lette[p.k] ||= dati(p.k); a = (await lette[p.k])[p.id] } catch (x) { delete lette[p.k]; dico(x.message) }
   if (!a || giro !== lvGiro) return;
   const V = lvPronta(s) ? await lvGiocata(p, a) : []; if (giro !== lvGiro) return;
   const ok = lvPronta(s), ora = s?.letto ? new Date(s.letto).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : '';
-  $('lv-corpo').innerHTML = `<div class="lv-tab"><span class="sq">${cr(p.casa_colori)}${p.casa}</span><div><span class="lv-p${s?.fase === 3 ? ' fine' : ''}">${ok ? s.fase === 3 ? 'Finita' : `<i></i>LIVE ${s.min}'` : 'In attesa'}</span><strong class="cond">${ok ? lvGol(s, 'n') + ' - ' + lvGol(s, 'c') : '–'}</strong></div><span class="sq">${cr(p.trasferta_colori)}${p.trasferta}</span></div>`
+  const chipX = document.querySelector('.lv-chips')?.scrollLeft || 0, dentro = ''
     + (ok ? `<div class="seg lv-seg" role="group" aria-label="Vista">${[['giocata', 'Giocata'], ['giocatori', 'Giocatori'], ['squadre', 'Squadre']].map(([k, n]) => `<button data-lv-vista="${k}" aria-pressed="${k === lvVista}">${n}</button>`).join('')}</div>${lvVista === 'giocata' ? lvHtmlGiocata(V, s) : lvVista === 'giocatori' ? lvHtmlGiocatori(a, s) : lvHtmlSquadre(a, s)}` : `<div class="car"><p>${s?.errore ? 'Non riesco a leggere i dati in diretta. Riprovo tra poco.' : s?.letto ? 'I primi numeri arrivano pochi minuti dopo il fischio d\'inizio.' : 'Leggo i dati…'}</p></div>`)
     + (ora ? `<p class="tenue lv-ora" role="status">${s.errore ? 'Connessione persa, riprovo. ' : ''}Letto alle ${ora}${s.fase === 3 ? '' : ', si aggiorna da solo'}.</p>` : '');
+  $('lv-corpo').innerHTML = sola ? lvScheda(p) + dentro : G.map(x => lvScheda(x, x === p) + (x === p ? `<div class="lv-dentro" id="lv-aperta">${dentro}</div>` : '')).join('');
   const c = document.querySelector('.lv-chips'); if (c) c.scrollLeft = chipX;
 }
 // si legge solo con la sezione aperta e lo schermo acceso: la partita scelta ogni 30 secondi, le altre ogni minuto
@@ -1285,7 +1291,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) lvBa
 setInterval(lvSegna, 60e3);
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-lv]'), v = e.target.closest('[data-lv-vista]'), k = e.target.closest('[data-lv-voce]');
-  if (g) { lvScelta = g.dataset.lv; lvDisegna(); lvBatti(true) }
+  if (g) {
+    const id = g.dataset.lv; lvScelta = lvScelta === id ? null : id;
+    lvDisegna().then(() => { const t = document.querySelector(`[data-lv="${id}"]`); if (!t) return; t.focus({preventScroll: true}); if (lvScelta) t.scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}) });
+    if (lvScelta) lvBatti(true);
+  }
   if (v) { lvVista = v.dataset.lvVista; lvDisegna() }
   if (k) { lvVoce = k.dataset.lvVoce; lvDisegna() }
 });
