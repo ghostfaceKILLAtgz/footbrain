@@ -797,10 +797,10 @@ function tackle() {
   const g = M[sel.l].get(S[sel.l].undici[sel.i]); if (!g.tk) return;
   const x = sommaTackle(g), [testata, media, tutto, ...gare] = s.querySelector('table').rows, metti = (riga, h) => riga?.insertAdjacentHTML('beforeend', `<td class="tk">${h}</td>`);
   testata.insertAdjacentHTML('beforeend', '<th class="tk">Tackle</th>');
-  metti(media, x.n ? z(x.v / x.n) : '–'); metti(tutto, x.n ? `${x.v}/${x.t}` : '–');
+  metti(media, x.n ? z(x.v / x.n) + '/' + z(x.t / x.n) : '–'); metti(tutto, x.n ? `${x.v}/${x.t}` : '–');
   gare.forEach((q, i) => metti(q, g.tk[i] ? g.tk[i].join('/') : g.tk[i] === null ? '–' : 'n.d.'));
-  s.querySelector('.casa-g tbody')?.insertAdjacentHTML('beforeend', `<tr><td>Tackle</td>${[true, false].map(k => `<td${lati[sel.l] === k ? ' class="qui"' : ''}>${z(mediaCasa(g.tk.filter((y, i) => y && A[sel.l].avversari[i].casa === k), y => y[0]))}</td>`).join('')}</tr>`);
-  s.insertAdjacentHTML('beforeend', '<p class="tenue nota-tk">Tackle: gli interventi per togliere il pallone, vinti e tentati. A terra e Aerei sono invece tutti i duelli, anche dribbling e palle contese.</p>');
+  s.querySelector('.casa-g tbody')?.insertAdjacentHTML('beforeend', `<tr><td>Tackle</td>${[true, false].map(k => `<td${lati[sel.l] === k ? ' class="qui"' : ''}>${[0, 1].map(n => z(mediaCasa(g.tk.filter((y, i) => y && A[sel.l].avversari[i].casa === k), y => y[n]))).join('/')}</td>`).join('')}</tr>`);
+  s.insertAdjacentHTML('beforeend', '<p class="tenue nota-tk">Tackle: gli interventi per togliere il pallone, vinti/tentati. I contrasti delle giocate SNAI sono i tentati. A terra e Aerei sono invece tutti i duelli, anche dribbling e palle contese.</p>');
 }
 const disegnaSenzaTackle = disegna; disegna = () => { disegnaSenzaTackle(); tackle() };
 const confrontoSenzaTackle = confronto; confronto = () => { confrontoSenzaTackle(); const [a, b] = scelti(); if (!$('confronto').hidden && a && b) mettiRiga($('confronto').querySelector('.det'), a.g, b.g) };
@@ -828,7 +828,8 @@ const Giocata = (() => {
     commessi: {D: .892, C: .946, A: .847, a: 9, d: 200, c: 1.1}, subiti: {D: .578, C: .938, A: .904, a: 6, d: 20, c: 1.1},
     somma: {D: 1.47, C: 1.884, A: 1.751, a: 14, d: 200, c: 1.1}, tiri: {D: .562, C: 1.093, A: 1.304, a: 4, d: 20, c: 1.2},
     porta: {D: .158, C: .349, A: .489, a: 2, d: 20, c: 1.2}, terra: {D: 2.171, C: 2.877, A: 2.723, a: 14, d: 6, c: 1.2},
-    gialli: {D: .183, C: .156, A: .128, a: 9, d: 200, c: 1.2}, tackle: {D: .863, C: .823, A: .691, a: 9, d: 20, c: 1.1}
+    gialli: {D: .183, C: .156, A: .128, a: 9, d: 200, c: 1.2}, tackle: {D: .863, C: .823, A: .691, a: 9, d: 20, c: 1.1},
+    tentati: {D: 1.39, C: 1.202, A: .804, a: 6, d: 5, c: 1.2} // tool/tara-tentati.js
   };
   // squadre: media generale, vantaggio di casa, peso della media generale, dispersione, contro = conta anche quanto concede l'avversario
   const SQ = {
@@ -849,7 +850,7 @@ const Giocata = (() => {
   // Avversari di zona (idea di Andre): contano tutti quelli che giocano vicino al giocatore, di più i più vicini, e si guarda quanto concedono rispetto al loro ruolo.
   // Provato a metà incrociate su 472 squadre in campo (tool/verifica-zona.js): più preciso del solo uomo di fronte e di nessun avversario. Sui cartellini non serve.
   const PERSE = {D: 1.824, C: 2.962, A: 3.281, a: 9}; // contrasti a terra persi
-  const CONTRO = {subiti: ['commessi', 1], commessi: ['subiti', .5], somma: ['somma', 1], terra: ['perse', .85]};
+  const CONTRO = {subiti: ['commessi', 1], commessi: ['subiti', .5], somma: ['somma', 1], terra: ['perse', .85], tentati: ['perse', .75]};
   const vicino = (a, b) => Math.exp(-(((a[0] - (100 - b[0])) / 25) ** 2) - ((a[1] + b[1] - 57) / 18) ** 2);
   // qui = posizione del giocatore; avversari = [{pos, ruolo, valori}] senza portiere, ognuno dal suo lato del campo
   function zona(voce, qui, avversari) {
@@ -943,7 +944,7 @@ const LeggiGiocata = (() => {
       if (s && lin === null && !(nome && !/^(GOAL|GOL|NOGOL|NOGOAL|GG|NG)$/.test(s))) { if (aperta) { cur.scelta = s; if (/OVER|UNDER/.test(s)) cur.segno = s.toLowerCase(); cur.fatta = cur.linea !== null || SENZA.test(cur.testo); if (q) cur.quota = +q[1] } continue }
       const unisci = aperta && !(nome && NOME.test(cur.testo)) && !(lin !== null && cur.linea !== null) && !(ov && cur.segno) && (nome || lin !== null || ov || /^(E |SUBIT|COMMESS|FATT|IN PORTA|PORTA|TOTAL|SQUADRA|CASA|OSPITE|TEMPO|1T|2T|PRIMO|SECONDO|NELLO|SPECCHIO|GIOCATORE)/.test(t));
       if (unisci) { cur.testo += ' ' + t; cur.righe += ' ' + r0; cur.linea ??= lin; cur.segno ||= ov }
-      else if (nome || lin !== null) { cur = {testo: t, righe: r0, linea: lin, segno: ov, sopra: sola}; blocco().voci.push(cur) }
+      else if (nome || lin !== null) { blocco(); cur = {testo: t, righe: r0, linea: lin, segno: ov, sopra: sola}; B.voci.push(cur) }
       else { if (!s && t.length > 2) sola = t; continue }
       if (q) cur.quota = +q[1];
       if (cur.linea !== null && cur.segno && NOME.test(cur.testo) && !/U\s*\/\s*[O0]/i.test(cur.righe)) cur.fatta = true;
@@ -960,9 +961,8 @@ const LeggiGiocata = (() => {
     if (tempo) return null;
     if (/FALL/.test(t)) { const s = /SUBIT/.test(t), f = /COMMESS|FATT/.test(t); return s && f || /SOMMA/.test(t) ? 'somma' : s ? 'subiti' : giocatore ? 'commessi' : 'falli' }
     if (/\bTIR[IO]\b/.test(t)) return /PORTA|SPECCHIO/.test(t) ? 'porta' : 'tiri';
-    // "contrasti" = contrasti a terra vinti (scelta di Andre); i tackle solo se c'è scritto tackle
-    if (/CONTRAST/.test(t)) return giocatore ? 'terra' : null;
-    if (/TACKLE/.test(t)) return giocatore ? 'tackle' : null;
+    // "contrasti" su SNAI = tackle tentati, anche se la palla resta all'avversario (scelta di Andre del 27/12/2026, controllata su due sue giocate chiuse: 6 esiti su 6)
+    if (/CONTRAST|TACKLE/.test(t)) return !giocatore ? null : /A TERRA/.test(t) ? 'terra' : /TENTAT/.test(t) ? 'tentati' : /VINT|RIUSCIT/.test(t) || !/CONTRAST/.test(t) ? 'tackle' : 'tentati';
     if (/CARTELLIN|AMMONI|GIALL/.test(t)) return giocatore ? 'gialli' : 'cartellini';
     if (giocatore) return null;
     if (/\bGG\b|\bNG\b|NO ?GOA?L/.test(t)) return 'gg';
@@ -970,7 +970,7 @@ const LeggiGiocata = (() => {
     if (/\bGOA?L\b|\bRETI\b/.test(t)) return 'gol';
     return null;
   }
-  const VUOTE = new Set(('OVER UNDER SOMMA FALLI FALLO COMMESSI COMMESSO SUBITI SUBITO FATTI FATTO TIRI TIRO TOTALI TOTALE IN PORTA NELLO SPECCHIO CORNER CALCI CALCIO ANGOLO ANGOLI SQUADRA CASA OSPITE TRASFERTA TEMPO PRIMO SECONDO CONTRASTI CONTRASTO TACKLE TACKLES VINTI VINTO RIUSCITI CARTELLINI CARTELLINO GIALLI GIALLO AMMONITO AMMONITI AMMONIZIONE AMMONIZIONI GOL GOAL NOGOL NOGOAL RETI ESITO FINALE DOPPIA CHANCE MATCH PARTITA NUMERO GIOCATORE PIU MENO ALMENO DI DEL DELLA DELLO DA NEL NELLA CON PER UN UNA LA LE IL LO GLI E O SI NO SARA GG NG ENTRAMBE SEGNANO SEGNA MARCATORE DUO COMBO TEMPI REGOLAMENTARI INCONTRO').split(' '));
+  const VUOTE = new Set(('OVER UNDER SOMMA FALLI FALLO COMMESSI COMMESSO SUBITI SUBITO FATTI FATTO TIRI TIRO TOTALI TOTALE IN PORTA NELLO SPECCHIO CORNER CALCI CALCIO ANGOLO ANGOLI SQUADRA CASA OSPITE TRASFERTA TEMPO PRIMO SECONDO CONTRASTI CONTRASTO TACKLE TACKLES VINTI VINTO RIUSCITI RIUSCITO TENTATI TENTATO TERRA CARTELLINI CARTELLINO GIALLI GIALLO AMMONITO AMMONITI AMMONIZIONE AMMONIZIONI GOL GOAL NOGOL NOGOAL RETI ESITO FINALE DOPPIA CHANCE MATCH PARTITA NUMERO GIOCATORE PIU MENO ALMENO DI DEL DELLA DELLO DA NEL NELLA CON PER UN UNA LA LE IL LO GLI E O SI NO SARA GG NG ENTRAMBE SEGNANO SEGNA MARCATORE DUO COMBO TEMPI REGOLAMENTARI INCONTRO').split(' '));
   function chi(testo, rosa) { // rosa = [{id, nome, corto, l, undici}]
     const P = parole(testo.replace(/\bU ?[\/|] ?[O0]+\b/g, ' ')).filter(x => !VUOTE.has(x) && !/^\d+T?$/.test(x) && !/^[1X2]{2,3}$/.test(x));
     let best = null, b = 0;
@@ -1012,7 +1012,7 @@ const LeggiGiocata = (() => {
 if (typeof module !== 'undefined') module.exports = LeggiGiocata;
 // ==== La tua giocata: foto o testo, percentuale di ogni voce e di tutte insieme (richiesta di Andre, 26/12/2026) ====
 PP.splice(2, 0, 'giocata');
-const VOCI_GI = {commessi: 'falli fatti', subiti: 'falli subiti', somma: 'falli fatti e subiti', tiri: 'tiri', porta: 'tiri in porta', terra: 'contrasti a terra vinti', tackle: 'tackle vinti', gialli: 'cartellini', corner: 'corner', corner1: 'corner nel primo tempo', corner2: 'corner nel secondo tempo', falli: 'falli fatti', cartellini: 'cartellini', gol: 'gol'};
+const VOCI_GI = {commessi: 'falli fatti', subiti: 'falli subiti', somma: 'falli fatti e subiti', tiri: 'tiri', porta: 'tiri in porta', terra: 'contrasti a terra vinti', tackle: 'tackle vinti', tentati: 'contrasti (tackle tentati)', gialli: 'cartellini', corner: 'corner', corner1: 'corner nel primo tempo', corner2: 'corner nel secondo tempo', falli: 'falli fatti', cartellini: 'cartellini', gol: 'gol'};
 const testoSicuro = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 const perc = p => p > 0 && p < .01 ? 'meno dell\'1%' : Math.min(99, Math.round(p * 100)) + '%';
 let giRisultato = null, giQuota = null, giConto = 0;
@@ -1065,12 +1065,16 @@ function calcolaVoce(u, a, T) {
   const giu = u.segno === 'under', o = {...u, note: []}, verso = p => giu ? 1 - p : p, cosa = `${giu ? 'meno' : 'più'} di ${String(u.linea).replace('.', ',')} ${VOCI_GI[u.voce]}`, si = versoLinea(u);
   if (u.tipo === 'giocatore') {
     const s = a[u.lato], g = s.giocatori.find(x => x.id === u.giocatore.id), gare = Calcolo.conta(g.g).gare;
-    const v = gare.map((m, i) => !Array.isArray(m) || m[0] === null && m[4] === null ? null : u.voce === 'tackle' ? (() => { const P = T[s.avversari[i]?.url?.split('mid=')[1]]; return P ? (P[g.id] || [0])[0] : null })() : IDX[u.voce](m)), ok = v.filter(x => x !== null);
+    const diTackle = /^(tackle|tentati)$/.test(u.voce), tk = (i, n) => { const P = T[s.avversari[i]?.url?.split('mid=')[1]]; return P ? (P[g.id] || [0, 0])[n] : null };
+    const v = gare.map((m, i) => !Array.isArray(m) || m[0] === null && m[4] === null ? null : diTackle ? tk(i, u.voce === 'tentati' ? 1 : 0) : IDX[u.voce](m)), ok = v.filter(x => x !== null);
     o.titolo = g.nome; o.cosa = u.voce === 'gialli' ? (giu ? 'non prende cartellini' : 'prende un cartellino') : cosa; o.sq = s;
     if (g.reparto === 'Portieri') return {...o, errore: 'Per i portieri non faccio stime.'};
+    if (!ok.length && diTackle && gare.some(m => Array.isArray(m) && m[0] !== null)) return {...o, errore: 'Non riesco a leggere i tackle delle sue ultime partite. Riprova tra poco.'};
     if (!ok.length) return {...o, errore: 'Non ha giocato nelle ultime dieci partite lette.'};
     const dentro = s.undici.includes(g.id);
     o.p = verso(Giocata.giocatore(u.voce, ok, RUOLO[g.reparto] || 'C', u.linea, dentro)); o.righe = [{v, si}]; o.media = Giocata.media(ok);
+    // tentati e vinti insieme (richiesta di Andre): conta la voce giocata, l'altro numero è per confronto
+    if (diTackle) { const n = u.voce === 'tentati' ? 0 : 1, w = v.map((x, i) => x === null ? null : tk(i, n)); o.altri = {nome: n ? 'Tackle tentati' : 'Di questi, tackle vinti', v: w, media: Giocata.media(w.filter(x => x !== null))} }
     if (!dentro) o.note.push(s.fonte === 'ufficiale' ? 'Non è tra gli undici ufficiali: può entrare solo dalla panchina.' : 'Non è tra gli undici previsti.');
     if (g.assenza) o.note.push('È segnalato assente: ' + testoSicuro(g.assenza) + '.');
     if (ok.length < 4) o.note.push(`Pochi dati: ${ok.length === 1 ? 'una sola partita' : ok.length + ' partite'}.`);
@@ -1112,7 +1116,7 @@ async function analizzaGiocata(testo) {
     try { lette[p.k] ||= dati(p.k); a = (await lette[p.k])[p.id] } catch (x) { delete lette[p.k]; throw x }
     if (!a) { out.push({nome: p.casa + ' - ' + p.trasferta, voci: b.voci}); continue }
     a = structuredClone(a); for (const l of LL) a[l].avversari ||= [];
-    if (/TACKLE/i.test(testo)) T = await dati('tackle-' + p.k).catch(() => ({}));
+    if (/TACKLE|CONTRAST/i.test(testo)) T = await dati('tackle-' + p.k).catch(() => ({}));
     const rosa = LL.flatMap(l => a[l].giocatori.map(g => ({id: g.id, nome: g.nome, corto: g.corto, l, undici: a[l].undici.includes(g.id)})));
     out.push({p, a, voci: b.voci.map(v => { const u = LeggiGiocata.interpreta(v, p, rosa); return u.errore ? u : calcolaVoce(u, a, T) })});
   }
@@ -1123,7 +1127,7 @@ const casella = (x, ok) => x === null || x === undefined ? '<i class="no" aria-l
 function voceGi(o) {
   if (o.errore) return `<div class="gi-v"><div class="gi-cima"><div><b>${o.titolo ? testoSicuro(o.titolo) : 'Non calcolata'}</b><small>${testoSicuro(o.righe && typeof o.righe === 'string' ? o.righe : o.cosa || '')}</small></div><strong class="nd">?</strong></div><p class="gi-err">${o.errore}</p></div>`;
   const R = o.righe.map(r => { const ok = r.ok || r.v.map(x => x !== null && r.si(x)), n = r.v.filter(x => x !== null).length, k = r.v.filter((x, i) => x !== null && ok[i]).length; return `<div class="gi-r"><span>${r.chi ? testoSicuro(r.chi.nome) + ': ' : ''}uscita ${k} su ${n}${o.media !== undefined ? `, media ${z(o.media)}` : ''}</span><div class="gi-c">${r.v.map((x, i) => casella(x, ok[i])).join('')}</div></div>` }).join('');
-  return `<div class="gi-v"><div class="gi-cima"><div><b>${o.sq ? sq(testoSicuro(o.titolo), o.sq.colori) : o.titolo}</b><small>${testoSicuro(o.cosa)}</small></div><strong>${perc(o.p)}</strong></div>${R}${o.zona ? `<div class="gi-z"><span>Avversari nella sua zona, ${o.zona.fa} a gara</span><ul>${o.zona.chi.map(c => `<li>${testoSicuro(c.nome)} <b>${c.v}</b></li>`).join('')}</ul><p>${o.zona.frase}</p></div>` : ''}${o.note2 ? `<p class="tenue">${o.note2}</p>` : ''}${o.note.map(x => `<p class="gi-err">${x}</p>`).join('')}</div>`;
+  return `<div class="gi-v"><div class="gi-cima"><div><b>${o.sq ? sq(testoSicuro(o.titolo), o.sq.colori) : o.titolo}</b><small>${testoSicuro(o.cosa)}</small></div><strong>${perc(o.p)}</strong></div>${R}${o.altri ? `<div class="gi-r gi-altri"><span>${o.altri.nome}, media ${z(o.altri.media)}</span><div class="gi-c">${o.altri.v.map(x => casella(x)).join('')}</div></div>` : ''}${o.zona ? `<div class="gi-z"><span>Avversari nella sua zona, ${o.zona.fa} a gara</span><ul>${o.zona.chi.map(c => `<li>${testoSicuro(c.nome)} <b>${c.v}</b></li>`).join('')}</ul><p>${o.zona.frase}</p></div>` : ''}${o.note2 ? `<p class="tenue">${o.note2}</p>` : ''}${o.note.map(x => `<p class="gi-err">${x}</p>`).join('')}</div>`;
 }
 function confrontoQuota(p) {
   if (!giQuota || giQuota <= 1) return 'Scrivi la quota per il confronto.';
@@ -1172,9 +1176,10 @@ pagina = async p => { await paginaSenzaGiocata(p); if (!$('p-giocata').hidden &&
 // ==== LIVE: statistiche delle partite in corso, lette dal telefono da Diretta.it senza chiavi (scelta di Andre, 26/12/2026) ====
 // Due letture: la fotografia della partita (epmsd, può avere qualche minuto) e gli aggiornamenti arrivati dopo (epmsu). I corner lì non ci sono.
 PP.splice(2, 0, 'live');
+const lvTackle = {}; // tackle delle ultime dieci, per le medie
 const LV_U = 'https://400.ds.lsapp.eu/pq_graphql?_hash=', lvStato = {}; // {id: {S, sq, base, fase, min, letto, errore}}
-let lvScelta = null, lvVista = 'giocata', lvVoce = 'terra', lvTimer = 0, lvGiro = 0, lvVoci = {};
-const LV_VOCI = {terra: ['Contrasti', 'Contrasti a terra vinti', 0], commessi: ['Falli fatti', 'Falli fatti', 4], subiti: ['Falli subiti', 'Falli subiti', 5], tiri: ['Tiri', 'Tiri', 8], porta: ['In porta', 'Tiri in porta', 9], gialli: ['Cartellini', 'Cartellini', 6]};
+let lvScelta = null, lvVista = 'giocata', lvVoce = 'tentati', lvTimer = 0, lvGiro = 0, lvVoci = {};
+const LV_VOCI = {tentati: ['Contrasti', 'Contrasti (tackle tentati)'], commessi: ['Falli fatti', 'Falli fatti', 4], subiti: ['Falli subiti', 'Falli subiti', 5], tiri: ['Tiri', 'Tiri', 8], porta: ['In porta', 'Tiri in porta', 9], gialli: ['Cartellini', 'Cartellini', 6], terra: ['Duelli a terra', 'Duelli a terra vinti', 0]};
 // inizio più 2 ore e mezza: poi la partita esce dalla lista
 const lvGare = () => cal.leghe.flatMap(l => l.giornate.flatMap(g => g.partite.filter(p => p.analisi).map(p => ({...p, k: l.chiave, lega: l.nome})))).filter(p => { const t = Date.now() / 1000 - p.quando; return t > -60 && t < 9000 }).sort((a, b) => a.quando - b.quando || (a.casa < b.casa ? -1 : 1));
 async function lvJson(q) { const r = await fetch(LV_U + q, {cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer'}); if (!r.ok) throw Error('live ' + r.status); return (await r.json()).data }
@@ -1207,7 +1212,7 @@ async function lvLeggi(id) {
   s.leggo = false;
 }
 const lvV = (s, k, g) => s.S[k]?.[g] || 0;
-const lvDi = (s, g, voce) => voce === 'somma' ? lvV(s, 'FOULS_COMMITTED', g) + lvV(s, 'FOULS_SUFFERED', g) : voce === 'gialli' ? Math.min(1, lvV(s, 'CARDS_YELLOW', g) + lvV(s, 'CARDS_RED', g)) : lvV(s, {commessi: 'FOULS_COMMITTED', subiti: 'FOULS_SUFFERED', tiri: 'SHOTS_TOTAL', porta: 'SHOTS_ON_TARGET', terra: 'DUELS_GROUND_WON', tackle: 'TACKLES_WON'}[voce], g);
+const lvDi = (s, g, voce) => voce === 'somma' ? lvV(s, 'FOULS_COMMITTED', g) + lvV(s, 'FOULS_SUFFERED', g) : voce === 'gialli' ? Math.min(1, lvV(s, 'CARDS_YELLOW', g) + lvV(s, 'CARDS_RED', g)) : lvV(s, {commessi: 'FOULS_COMMITTED', subiti: 'FOULS_SUFFERED', tiri: 'SHOTS_TOTAL', porta: 'SHOTS_ON_TARGET', terra: 'DUELS_GROUND_WON', tackle: 'TACKLES_WON', tentati: 'TACKLES_TOTAL'}[voce], g);
 const lvRosa = (s, l) => Object.keys(s.S.FOULS_COMMITTED || {}).filter(g => s.sq[g] && (s.sq[g][0] === s.casa) === (l === 'n'));
 const lvSomma = (s, l, k) => lvRosa(s, l).reduce((t, g) => t + lvV(s, k, g), 0);
 const lvGol = (s, l) => lvSomma(s, l, 'GOALS') + lvSomma(s, l === 'n' ? 'c' : 'n', 'GOALS_OWN');
@@ -1215,10 +1220,10 @@ const lvSquadra = (s, l, voce) => ({tiri: () => lvSomma(s, l, 'SHOTS_TOTAL'), po
 const lvPronta = s => s && Object.keys(s.S.FOULS_COMMITTED || {}).length > 0;
 
 // ---- la giocata salvata, voce per voce ----
-async function lvGiocata(p, a) {
+async function lvGiocata(p, a, T) {
   const t = memoria.leggi('giocata') || ''; if (lvVoci.t === t && lvVoci.id === p.id && lvVoci.letto === cal.letto) return lvVoci.v;
   const PG = cal.leghe.flatMap(l => l.giornate.flatMap(g => g.partite)), rosa = LL.flatMap(l => a[l].giocatori.map(g => ({id: g.id, nome: g.nome, corto: g.corto, l, undici: a[l].undici.includes(g.id)})));
-  const v = LeggiGiocata.blocchi(t, PG).blocchi.filter(b => b.partita?.id === p.id).flatMap(b => b.voci).map(x => { const u = LeggiGiocata.interpreta(x, p, rosa); return u.errore ? u : calcolaVoce(u, a, {}) });
+  const v = LeggiGiocata.blocchi(t, PG).blocchi.filter(b => b.partita?.id === p.id).flatMap(b => b.voci).map(x => { const u = LeggiGiocata.interpreta(x, p, rosa); return u.errore ? u : calcolaVoce(u, a, T) });
   lvVoci = {t, id: p.id, letto: cal.letto, v}; return v;
 }
 // stato = presa, persa, corso, nd
@@ -1238,14 +1243,15 @@ function lvEsito(o, s) {
 function lvHtmlGiocata(V, s) {
   if (!V.length) return '<div class="car"><h2>La tua giocata</h2><p>Non c\'è una giocata su questa partita. Analizzala nella sezione Giocata e qui la segui in diretta.</p><button class="primo" data-vai="giocata">Vai a Giocata</button></div>';
   const E = V.map(o => [o, lvEsito(o, s)]), n = k => E.filter(e => e[1].stato === k).length;
-  return `<div class="car"><h2>La tua giocata</h2><p class="lv-s"><b>${n('presa')}</b> ${n('presa') === 1 ? 'voce presa' : 'voci prese'} su ${V.length}${n('persa') ? `, <b>${n('persa')}</b> ${n('persa') === 1 ? 'persa' : 'perse'}` : ''}</p>` + E.map(([o, e]) => `<div class="lv-v ${e.stato}"><div class="lv-c"><div><b>${o.sq ? sq(testoSicuro(o.titolo), o.sq.colori) : testoSicuro(o.titolo || 'Voce')}</b><small>${testoSicuro(o.cosa || o.righe || '')}</small></div><span class="lv-e">${e.stato === 'presa' ? '✓ presa' : e.stato === 'persa' ? '✕ persa' : e.testo}</span></div>${e.x === undefined ? '' : `<div class="lv-b"><i style="width:${Math.min(100, e.su ? e.x / e.su * 100 : e.x ? 100 : 0)}%"></i></div><div class="lv-n">${e.sotto ? `${e.x}, massimo ${e.su}` : `${e.x} di ${e.su}`}</div>`}</div>`).join('') + '</div>';
+  return `<div class="car"><h2>La tua giocata</h2><p class="lv-s"><b>${n('presa')}</b> ${n('presa') === 1 ? 'voce presa' : 'voci prese'} su ${V.length}${n('persa') ? `, <b>${n('persa')}</b> ${n('persa') === 1 ? 'persa' : 'perse'}` : ''}</p>` + E.map(([o, e]) => `<div class="lv-v ${e.stato}"><div class="lv-c"><div><b>${o.sq ? sq(testoSicuro(o.titolo), o.sq.colori) : testoSicuro(o.titolo || 'Voce')}</b><small>${testoSicuro(o.cosa || o.righe || '')}</small></div><span class="lv-e">${e.stato === 'presa' ? '✓ presa' : e.stato === 'persa' ? '✕ persa' : e.testo}</span></div>${e.x === undefined ? '' : `<div class="lv-b"><i style="width:${Math.min(100, e.su ? e.x / e.su * 100 : e.x ? 100 : 0)}%"></i></div><div class="lv-n">${e.sotto ? `${e.x}, massimo ${e.su}` : `${e.x} di ${e.su}`}${o.voce === 'tentati' && o.giocatore ? `, tackle vinti ${lvV(s, 'TACKLES_WON', o.giocatore.id)}` : ''}</div>`}</div>`).join('') + '</div>';
 }
-function lvHtmlGiocatori(a, s) {
-  const [, titolo, i] = LV_VOCI[lvVoce], R = LL.flatMap(l => lvRosa(s, l).filter(g => lvV(s, 'MATCH_MINUTES_PLAYED', g) || lvV(s, 'MATCH_MINUTES_PLAYED_LIVE', g)).map(id => { const g = a[l].giocatori.find(x => x.id === id), m = g ? Calcolo.conta(g.g).m(i) : NaN; return {l, nome: g?.nome || s.sq[id][1], x: lvDi(s, id, lvVoce), t: lvV(s, 'DUELS_GROUND_TOTAL', id), m} })).sort((p, q) => q.x - p.x || q.t - p.t || (p.nome < q.nome ? -1 : 1)), max = Math.max(1, ...R.map(r => r.x));
-  return `<div class="lv-chips" role="group" aria-label="Statistica">${Object.entries(LV_VOCI).map(([k, v]) => `<button data-lv-voce="${k}" aria-pressed="${k === lvVoce}">${v[0]}</button>`).join('')}</div><div class="car"><h2>${titolo}</h2>${R.map(r => `<div class="lv-g"><span class="sq">${cr(a[r.l].colori)}<span>${testoSicuro(r.nome)}</span></span><div class="lv-b"><i style="width:${r.x / max * 100}%"></i></div><b>${r.x}</b><small>${lvVoce === 'terra' ? 'su ' + r.t + '<br>' : ''}media ${z(r.m)}</small></div>`).join('')}</div>`;
+const lvMediaTackle = (q, g, T) => { const v = Calcolo.conta(g.g).gare.map((m, i) => { const P = T[q.avversari?.[i]?.url?.split('mid=')[1]]; return Array.isArray(m) && m[0] !== null && P ? (P[g.id] || [0, 0])[1] : null }).filter(x => x !== null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : NaN };
+function lvHtmlGiocatori(a, s, T) {
+  const [, titolo, i] = LV_VOCI[lvVoce], R = LL.flatMap(l => lvRosa(s, l).filter(g => lvV(s, 'MATCH_MINUTES_PLAYED', g) || lvV(s, 'MATCH_MINUTES_PLAYED_LIVE', g)).map(id => { const g = a[l].giocatori.find(x => x.id === id), m = !g ? NaN : i === undefined ? lvMediaTackle(a[l], g, T) : Calcolo.conta(g.g).m(i); return {l, nome: g?.nome || s.sq[id][1], x: lvDi(s, id, lvVoce), t: lvV(s, 'DUELS_GROUND_TOTAL', id), w: lvV(s, 'TACKLES_WON', id), m} })).sort((p, q) => q.x - p.x || q.t - p.t || (p.nome < q.nome ? -1 : 1)), max = Math.max(1, ...R.map(r => r.x));
+  return `<div class="lv-chips" role="group" aria-label="Statistica">${Object.entries(LV_VOCI).map(([k, v]) => `<button data-lv-voce="${k}" aria-pressed="${k === lvVoce}">${v[0]}</button>`).join('')}</div><div class="car"><h2>${titolo}</h2>${R.map(r => `<div class="lv-g"><span class="sq">${cr(a[r.l].colori)}<span>${testoSicuro(r.nome)}</span></span><div class="lv-b"><i style="width:${r.x / max * 100}%"></i></div><b>${r.x}</b><small>${lvVoce === 'terra' ? 'su ' + r.t + '<br>' : lvVoce === 'tentati' ? (r.w === 1 ? '1 vinto' : r.w + ' vinti') + '<br>' : ''}media ${z(r.m)}</small></div>`).join('')}</div>`;
 }
 function lvHtmlSquadre(a, s) {
-  const col = Calcolo.barre(a.n.colori, a.c.colori), R = [['Tiri', 'SHOTS_TOTAL'], ['Tiri in porta', 'SHOTS_ON_TARGET'], ['Contrasti a terra vinti', 'DUELS_GROUND_WON'], ['Duelli aerei vinti', 'DUELS_AERIAL_WON'], ['Falli fatti', 'FOULS_COMMITTED'], ['Cartellini gialli', 'CARDS_YELLOW'], ['Cartellini rossi', 'CARDS_RED']].map(([n, k]) => [n, ...LL.map(l => lvSomma(s, l, k))]);
+  const col = Calcolo.barre(a.n.colori, a.c.colori), R = [['Tiri', 'SHOTS_TOTAL'], ['Tiri in porta', 'SHOTS_ON_TARGET'], ['Contrasti (tackle tentati)', 'TACKLES_TOTAL'], ['Tackle vinti', 'TACKLES_WON'], ['Duelli a terra vinti', 'DUELS_GROUND_WON'], ['Duelli aerei vinti', 'DUELS_AERIAL_WON'], ['Falli fatti', 'FOULS_COMMITTED'], ['Cartellini gialli', 'CARDS_YELLOW'], ['Cartellini rossi', 'CARDS_RED']].map(([n, k]) => [n, ...LL.map(l => lvSomma(s, l, k))]);
   if (s.poss) R.unshift(['Possesso', ...s.poss]);
   return `<div class="car"><h2>Le squadre</h2>${R.map(([n, x, y]) => { const t = (parseFloat(x) + parseFloat(y)) || 0; return `<div class="lv-t"><b>${x}</b><span>${n}</span><b>${y}</b><div class="lv-d">${t ? `<i style="width:${parseFloat(x) / t * 100}%;background:${col.n}"></i><i style="width:${parseFloat(y) / t * 100}%;background:${col.c}"></i>` : '<i class="zero"></i>'}</div></div>` }).join('')}<p class="tenue lv-n">I corner non sono disponibili in diretta.</p></div>`;
 }
@@ -1266,11 +1272,12 @@ async function lvDisegna() {
   const p = G.find(x => x.id === lvScelta), s = p && lvStato[p.id], giro = ++lvGiro;
   if (!p) { $('lv-corpo').innerHTML = G.map(x => lvScheda(x, false)).join(''); return }
   let a; try { lette[p.k] ||= dati(p.k); a = (await lette[p.k])[p.id] } catch (x) { delete lette[p.k]; dico(x.message) }
+  const T = await (lvTackle[p.k + cal.letto] ||= dati('tackle-' + p.k).catch(() => { delete lvTackle[p.k + cal.letto]; return {} }));
   if (!a || giro !== lvGiro) return;
-  const V = lvPronta(s) ? await lvGiocata(p, a) : []; if (giro !== lvGiro) return;
+  const V = lvPronta(s) ? await lvGiocata(p, a, T) : []; if (giro !== lvGiro) return;
   const ok = lvPronta(s), ora = s?.letto ? new Date(s.letto).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : '';
   const chipX = document.querySelector('.lv-chips')?.scrollLeft || 0, dentro = ''
-    + (ok ? `<div class="seg lv-seg" role="group" aria-label="Vista">${[['giocata', 'Giocata'], ['giocatori', 'Giocatori'], ['squadre', 'Squadre']].map(([k, n]) => `<button data-lv-vista="${k}" aria-pressed="${k === lvVista}">${n}</button>`).join('')}</div>${lvVista === 'giocata' ? lvHtmlGiocata(V, s) : lvVista === 'giocatori' ? lvHtmlGiocatori(a, s) : lvHtmlSquadre(a, s)}` : `<div class="car"><p>${s?.errore ? 'Non riesco a leggere i dati in diretta. Riprovo tra poco.' : s?.letto ? 'I primi numeri arrivano pochi minuti dopo il fischio d\'inizio.' : 'Leggo i dati…'}</p></div>`)
+    + (ok ? `<div class="seg lv-seg" role="group" aria-label="Vista">${[['giocata', 'Giocata'], ['giocatori', 'Giocatori'], ['squadre', 'Squadre']].map(([k, n]) => `<button data-lv-vista="${k}" aria-pressed="${k === lvVista}">${n}</button>`).join('')}</div>${lvVista === 'giocata' ? lvHtmlGiocata(V, s) : lvVista === 'giocatori' ? lvHtmlGiocatori(a, s, T) : lvHtmlSquadre(a, s)}` : `<div class="car"><p>${s?.errore ? 'Non riesco a leggere i dati in diretta. Riprovo tra poco.' : s?.letto ? 'I primi numeri arrivano pochi minuti dopo il fischio d\'inizio.' : 'Leggo i dati…'}</p></div>`)
     + (ora ? `<p class="tenue lv-ora" role="status">${s.errore ? 'Connessione persa, riprovo. ' : ''}Letto alle ${ora}${s.fase === 3 ? '' : ', si aggiorna da solo'}.</p>` : '');
   $('lv-corpo').innerHTML = sola ? lvScheda(p) + dentro : G.map(x => lvScheda(x, x === p) + (x === p ? `<div class="lv-dentro" id="lv-aperta">${dentro}</div>` : '')).join('');
   const c = document.querySelector('.lv-chips'); if (c) c.scrollLeft = chipX;
