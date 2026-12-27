@@ -491,6 +491,7 @@ $('classifica').addEventListener('click', e => {
 PP.splice(1, 0, 'caldi');
 let caldi = null, caldiDi = '', legaCaldi = 'tutte';
 const TIPI = {
+  tackle: ['Tackle: chi li fa contro chi perde più duelli', 'ne tenta', 'duelli persi'],
   contrasti: ['Contrasti a terra vinti', 'ne vince', 'ne vince'], aerei: ['Duelli aerei vinti', 'ne vince', 'ne vince'],
   falli: ['Falli: chi li subisce contro chi li fa', 'ne subisce', 'ne fa'], corner: ['Corner', 'ne batte', 'ne concede'],
   tiri: ['Tiri di squadra', 'ne fa', 'ne subisce'], tiratore: ['Chi tira contro chi concede tiri', 'ne fa', 'ne subisce']
@@ -545,11 +546,11 @@ document.addEventListener('click', e => {
 });
 // ==== Com'è andata: i duelli caldi confrontati con le partite giocate ====
 let vistaCaldi = 'arrivo', esiti = null, esitiDi = '', altreGare = false;
-const FATTO = {contrasti: ['vinti', 'vinti'], aerei: ['vinti', 'vinti'], falli: ['subiti', 'fatti'], corner: ['battuti'], tiri: ['tiri fatti'], tiratore: ['tiri fatti']};
+const FATTO = {tackle: ['tentati'], contrasti: ['vinti', 'vinti'], aerei: ['vinti', 'vinti'], falli: ['subiti', 'fatti'], corner: ['battuti'], tiri: ['tiri fatti'], tiratore: ['tiri fatti']};
 const VERD = {2: ['Preso', 'si'], 1: ['A metà', 'me'], 0: ['No', 'no']};
 function finito(x, p) {
   const col = l => l === 'n' ? p.casa_colori : p.trasferta_colori, [t, cl] = VERD[x.e] || ['Non ha giocato', 'no'];
-  const parte = (o, i, c) => `<div class="${c}">${sq(o.nome, col(o.l))}${x.f[i] === undefined ? `<b>&nbsp;</b><span>ne concedeva ${z(o.v)} a gara</span>` : `<b>${x.f[i] ?? '–'}</b><span>${FATTO[x.tipo][i]}<br>media ${z(o.v)}</span>`}</div>`;
+  const parte = (o, i, c) => `<div class="${c}">${sq(o.nome, col(o.l))}${x.f[i] === undefined ? `<b>&nbsp;</b><span>${x.tipo === 'tackle' ? 'perdeva ' + z(o.v) + ' duelli' : 'ne concedeva ' + z(o.v)} a gara</span>` : `<b>${x.f[i] ?? '–'}</b><span>${FATTO[x.tipo][i]}<br>media ${z(o.v)}</span>`}</div>`;
   return `<div class="incrocio"><div class="cima"><span>${TIPI[x.tipo][0]}</span><span class="verd ${cl}">${t}</span></div><div class="contro">${parte(x.a, 0, 'a')}${parte(x.b, 1, 'b')}</div></div>`;
 }
 async function disegnaEsiti() {
@@ -561,7 +562,7 @@ async function disegnaEsiti() {
   const barra = (nome, v, c) => `<div class="tasso"><span>${nome}</span><div class="bar"><i style="width:${v}%;background:${c}"></i></div><b>${v}%</b></div>`;
   const R = [['rosso', 'Rossi, da 90', 'var(--rosso)'], ['giallo', 'Gialli, da 80', '#D9A900'], ['altri', 'Sotto 80', '#7C8A81']].filter(([k]) => E.bande[k][1]);
   const pp = E.partite.filter(p => legaCaldi === 'tutte' || p.lega === legaCaldi), vis = altreGare ? pp : pp.slice(0, 12); let g = '';
-  $('esiti').innerHTML = `<div class="car conto"><div class="grande"><b>${pc(E.ok, E.tot)}%</b><span>duelli presi: ${E.ok} su ${E.tot}, in ${E.gare} partite</span></div>${R.map(([k, t, c]) => barra(t, pc(...E.bande[k]), c)).join('')}${barra('Un incrocio qualsiasi', E.atteso, '#C3CCC6')}<details><summary>Quando un duello è preso</summary><p>Quando tutti e due arrivano a questi numeri, che sono circa la media di un titolare:</p><ul><li>contrasti a terra: 3 vinti a testa</li><li>duelli aerei: 2 vinti a testa</li><li>falli: almeno 1 subito e 1 fatto</li><li>chi tira di più: 2 tiri</li><li>squadre: 6 corner, 15 tiri</li></ul><p>Se ci arriva uno solo è "a metà", e non lo conto come preso. "Un incrocio qualsiasi" dice quanto spesso succede agli altri incroci dello stesso tipo, nelle stesse partite: se i caldi stanno sopra, il calore funziona.</p></details></div>
+  $('esiti').innerHTML = `<div class="car conto"><div class="grande"><b>${pc(E.ok, E.tot)}%</b><span>duelli presi: ${E.ok} su ${E.tot}, in ${E.gare} partite</span></div>${R.map(([k, t, c]) => barra(t, pc(...E.bande[k]), c)).join('')}${barra('Un incrocio qualsiasi', E.atteso, '#C3CCC6')}<details><summary>Quando un duello è preso</summary><p>Quando tutti e due arrivano a questi numeri, che sono circa la media di un titolare (per tackle, tiri e corner conta solo chi li fa):</p><ul><li>tackle: 2 tentati da chi li fa</li><li>contrasti a terra, nelle partite fino al 26 dicembre: 3 vinti a testa</li><li>duelli aerei: 2 vinti a testa</li><li>falli: almeno 1 subito e 1 fatto</li><li>chi tira di più: 2 tiri</li><li>squadre: 6 corner, 15 tiri</li></ul><p>Se ci arriva uno solo è "a metà", e non lo conto come preso. "Un incrocio qualsiasi" dice quanto spesso succede agli altri incroci dello stesso tipo, nelle stesse partite: se i caldi stanno sopra, il calore funziona.</p></details></div>
   <div class="seg" id="leghe-esiti" role="group" aria-label="Campionato">${[{chiave: 'tutte', nome: 'Tutte'}, ...cal.leghe].map(l => `<button data-caldi="${l.chiave}" aria-pressed="${l.chiave === legaCaldi}">${l.nome}</button>`).join('')}</div>`
     + vis.map(p => {
       const [, m, d] = p.data.slice(0, 10).split('-').map(Number), t = `${d} ${MM[m - 1]}`, capo = t === g ? '' : `<h2 class="giornata">${t}</h2>`, v = p.duelli.filter(x => x.e !== null); g = t;
@@ -610,8 +611,8 @@ async function arbitro() {
 const disegnaSenza = disegna; disegna = () => { disegnaSenza(); arbitro() };
 // ==== In forma: chi nelle ultime 3 da titolare si è staccato dai suoi numeri. Solo informazione, non entra nel calore ====
 let forma = null, formaDi = '';
-const F_VISTA = {contrasti: ['contrasti', 'aerei'], falli: ['subiti', 'fatti'], tiri: ['tiri'], corner: ['cross']};
-const F_NOME = {contrasti: 'contrasti vinti', aerei: 'duelli aerei vinti', subiti: 'falli subiti', fatti: 'falli fatti', tiri: 'tiri', cross: 'cross'};
+const F_VISTA = {contrasti: ['tackle', 'aerei'], falli: ['subiti', 'fatti'], tiri: ['tiri'], corner: ['cross']};
+const F_NOME = {tackle: 'tackle tentati', aerei: 'duelli aerei vinti', subiti: 'falli subiti', fatti: 'falli fatti', tiri: 'tiri', cross: 'cross'};
 const freccia = d => `<svg class="fr" width="11" height="11" viewBox="0 0 10 10" aria-hidden="true"><path d="${d > 0 ? 'M5 .8L9.4 9H.6Z' : 'M5 9.2L.6 1H9.4Z'}" fill="currentColor"/></svg>`;
 async function disegnaForma() {
   const b = $('forma'), id = A.file;
@@ -623,7 +624,7 @@ async function disegnaForma() {
   for (const l of LL) S[l].undici.forEach((g, i) => {
     const f = forma[g], mie = f ? kk.filter(k => f[k]) : []; if (!mie.length) return;
     for (const k of mie) rr.push({l, i, k, nome: N[l][i], u: f[k][0], p: f[k][1], d: f[k][2]});
-    // sul campo gli aerei non compaiono: lì il numero è quello dei contrasti a terra
+    // sul campo gli aerei non compaiono: lì il numero è quello dei tackle tentati
     const campo = mie.filter(k => k !== 'aerei'), q = document.querySelector(`#campo .g[data-l="${l}"][data-i="${i}"]`);
     if (q && campo.length) q.insertAdjacentHTML('beforeend', `<span class="fr-c" aria-label="${campo.map(k => F_NOME[k] + (f[k][2] > 0 ? ' in aumento' : ' in calo')).join(', ')}">${campo.map(k => (k === 'subiti' ? 'S' : k === 'fatti' ? 'F' : '') + freccia(f[k][2])).join(' ')}</span>`);
   });
@@ -664,15 +665,15 @@ function falliSquadra() {
   const b = $('falli-sq'); b.hidden = corr || an !== 'duelli'; if (b.hidden || falliDi === A) return; falliDi = A;
   const gare = Object.fromEntries(LL.map(l => {
     const G = A[l].giocatori.map(g => Calcolo.conta(g.g).gare);
-    return [l, A[l].avversari.map((_, i) => { const x = G.map(g => g[i]).filter(Array.isArray); return x.length ? [4, 5, 6, 7, 0, 1].map(k => x.every(r => r[k] === null || r[k] === undefined) ? null : x.reduce((s, r) => s + (r[k] || 0), 0)) : null })];
+    return [l, A[l].avversari.map((_, i) => { const x = G.map(g => g[i]).filter(Array.isArray); return x.length ? [4, 5, 6, 7, 0, 1].map(k => x.every(r => r[k] === null || r[k] === undefined) ? null : x.reduce((s, r) => s + (r[k] || 0), 0)).concat([1, 0].map(k => { const t = A[l].giocatori.map(g => g.tk?.[i]).filter(y => y !== null); return t.length && t.every(Boolean) ? t.reduce((s, y) => s + y[k], 0) : null })) : null })]; // posti 6 e 7: tackle tentati e vinti
   }));
   const o = l => gare[l].filter(Boolean), m = (l, i) => { const x = o(l).map(g => g[i]).filter(y => y !== null); return x.reduce((s, y) => s + y, 0) / x.length };
   const conFalli = l => o(l).filter(g => g[0] !== null).length;
   if (LL.every(l => !o(l).length)) { b.hidden = true; return }
   // colonna della gara, voce delle posizioni, nome; contrasti e falli hanno ognuno la propria scala
-  const V = [[[4, 'terra0', 'Contrasti a terra<br>vinti'], [5, 'terra1', 'Contrasti a terra<br>tentati']], [[0, 'falli0', 'Falli fatti'], [1, 'falli1', 'Falli subiti']]];
+  const V = [[[6, 'tackle0', 'Tackle tentati'], [7, 'tackle1', 'Tackle vinti']], [[0, 'falli0', 'Falli fatti'], [1, 'falli1', 'Falli subiti']]];
   const riga = (K, [i, k, t], sec) => { const max = Math.max(.1, ...LL.flatMap(l => K.map(x => m(l, x[0]) || 0))), barra = l => `<i style="width:${(m(l, i) || 0) / max * 100}%;background:${tinte[l]}${sec ? ';opacity:.55' : ''}"></i>`; return `<div class="num"><b>${z(m('n', i))}</b><span>${t}</span><b>${z(m('c', i))}</b>${posti(k)}<div class="due"><div class="bar sx">${barra('n')}</div><div class="bar">${barra('c')}</div></div></div>` };
-  b.innerHTML = `<h2>Contrasti e falli di squadra</h2><div class="riga" style="justify-content:space-between;margin-top:12px">${sq(A.n.nome, A.n.colori)}<span class="tenue">media a gara</span>${sq(A.c.nome, A.c.colori)}</div>`
+  b.innerHTML = `<h2>Tackle e falli di squadra</h2><div class="riga" style="justify-content:space-between;margin-top:12px">${sq(A.n.nome, A.n.colori)}<span class="tenue">media a gara</span>${sq(A.c.nome, A.c.colori)}</div>`
     + V.map(K => K.map((x, n) => riga(K, x, n)).join('')).join('') + notaPosti()
     + (LL.some(l => conFalli(l) < A[l].avversari.length) ? `<div class="cf"><b>${conFalli('n')} su ${A.n.avversari.length}</b><span>Gare con i falli</span><b>${conFalli('c')} su ${A.c.avversari.length}</b></div>` : '')
     + LL.map(l => `<details style="border-top:1px solid var(--linea);padding-top:8px;margin-top:6px"><summary>${cr(A[l].colori)}${A[l].nome}, falli gara per gara</summary><table><thead><tr><th>Contro</th><th>Fatti</th><th>Subiti</th><th>Cartellini</th></tr></thead>${A[l].avversari.map((g, i) => `<tr><td>${sq(g.nome, g.colori)}</td>${[0, 1].map(k => `<td>${gare[l][i]?.[k] ?? 'n.d.'}</td>`).join('')}<td class="carte">${gare[l][i] ? contaCart(gare[l][i][2], gare[l][i][3]) : 'n.d.'}</td></tr>`).join('')}</table></details>`).join('');
@@ -775,8 +776,8 @@ function prossimoGiocatore() {
   for (const [g] of giro) $('corsa').classList.toggle(g, g === ora[0]);
   return ora[1];
 }
-// ==== Tackle vinti e tentati nella vista Contrasti: scheda del giocatore, dettaglio del duello e confronto (richiesta di Andre) ====
-// Voce a parte: i contrasti a terra sono tutti i duelli, i tackle solo gli interventi per togliere il pallone. Non entrano nel calore.
+// ==== Vista Tackle dell'Analisi (era "Contrasti"): il numero che conta è quello dei tackle tentati, come nei contrasti delle giocate SNAI (scelta di Andre del 27/12/2026) ====
+// Accanto si vedono sempre i vinti. I duelli a terra e aerei restano sotto come informazione.
 let tackleLetti = {}, tackleDi = '';
 const caricaSenzaTackle = carica;
 carica = async id => {
@@ -785,25 +786,35 @@ carica = async id => {
   const an0 = A, k = cal.leghe.find(x => x.giornate.some(g => g.partite.some(p => p.id === id)))?.chiave;
   const T = await (tackleLetti[k] ||= dati('tackle-' + k).catch(() => { delete tackleLetti[k]; return {} }));
   // null = non ha giocato, undefined = dato non letto
-  for (const l of LL) { const P = an0[l].avversari.map(v => T[v.url?.split('mid=')[1]]); for (const g of an0[l].giocatori) g.tk = Calcolo.conta(g.g).gare.map((m, i) => !Array.isArray(m) || m[0] === null ? null : P[i] && (P[i][g.id] || [0, 0])) }
+  for (const l of LL) { const P = an0[l].avversari.map(v => T[v.url?.split('mid=')[1]]); for (const g of an0[l].giocatori) { g.tk = Calcolo.conta(g.g).gare.map((m, i) => !Array.isArray(m) || m[0] === null ? null : P[i] && (P[i][g.id] || [0, 0])); st(g).tk = g.tk } }
 };
+const mediaTentati = tk => { const v = (tk || []).filter(Boolean); return v.length ? v.reduce((t, x) => t + x[1], 0) / v.length : NaN };
+VAL.contrasti = s => mediaTentati(s.tk); NOME.contrasti = 'Tackle tentati, media a gara (i "contrasti" di SNAI)';
 const sommaTackle = g => { const v = (g.tk || []).filter(Boolean), s = i => v.reduce((t, x) => t + x[i], 0); return {n: v.length, v: s(0), t: s(1)} };
-const rigaTackle = (a, b) => { const su = g => { const x = sommaTackle(g); return x.n ? `${x.v} su ${x.t}` : 'n.d.' }; return `<div class="cf tk"><b>${su(a)}</b><span>Tackle vinti</span><b>${su(b)}</b></div>` };
-const mettiRiga = (d, a, b) => { if (d && a && b && !d.querySelector('.tk')) d.children[1]?.insertAdjacentHTML('afterend', rigaTackle(a, b)) }; // dopo terra e aerei
+const righeTackle = (a, b) => ['t', 'v'].map((k, i) => { const su = g => { const x = sommaTackle(g); return x.n ? x[k] : 'n.d.' }; return `<div class="cf tk"><b>${su(a)}</b><span>Tackle ${i ? 'vinti' : 'tentati'}</span><b>${su(b)}</b></div>` }).join('');
+const mettiRighe = (d, a, b) => { if (d && a && b && !d.querySelector('.tk')) d.insertAdjacentHTML('afterbegin', righeTackle(a, b)) };
 function tackle() {
-  if (corr || an !== 'duelli' || sub !== 'contrasti') return;
-  if (duo) mettiRiga(document.querySelector('.duello[aria-expanded=true] + .det'), M.n.get(duo[0]), M.c.get(duo[1]));
+  if (an !== 'duelli') return;
+  const v = $('v-contrasti'); if (v) v.textContent = 'Tackle';
+  if (corr || sub !== 'contrasti') return;
+  const h = $('squadra').querySelector('h2'); if (h) h.textContent = 'I sei duelli dei tackle';
+  if (duo) mettiRighe(document.querySelector('.duello[aria-expanded=true] + .det'), M.n.get(duo[0]), M.c.get(duo[1]));
   const s = $('giocatore'); if (s.hidden || !sel || s.querySelector('.tk')) return;
   const g = M[sel.l].get(S[sel.l].undici[sel.i]); if (!g.tk) return;
-  const x = sommaTackle(g), [testata, media, tutto, ...gare] = s.querySelector('table').rows, metti = (riga, h) => riga?.insertAdjacentHTML('beforeend', `<td class="tk">${h}</td>`);
-  testata.insertAdjacentHTML('beforeend', '<th class="tk">Tackle</th>');
-  metti(media, x.n ? z(x.v / x.n) + '/' + z(x.t / x.n) : '–'); metti(tutto, x.n ? `${x.v}/${x.t}` : '–');
-  gare.forEach((q, i) => metti(q, g.tk[i] ? g.tk[i].join('/') : g.tk[i] === null ? '–' : 'n.d.'));
-  s.querySelector('.casa-g tbody')?.insertAdjacentHTML('beforeend', `<tr><td>Tackle</td>${[true, false].map(k => `<td${lati[sel.l] === k ? ' class="qui"' : ''}>${[0, 1].map(n => z(mediaCasa(g.tk.filter((y, i) => y && A[sel.l].avversari[i].casa === k), y => y[n]))).join('/')}</td>`).join('')}</tr>`);
-  s.insertAdjacentHTML('beforeend', '<p class="tenue nota-tk">Tackle: gli interventi per togliere il pallone, vinti/tentati. I contrasti delle giocate SNAI sono i tentati. A terra e Aerei sono invece tutti i duelli, anche dribbling e palle contese.</p>');
+  const x = sommaTackle(g), [testata, media, tutto, ...gare] = s.querySelector('table').rows, metti = (riga, a, b, t = 'td') => riga?.cells[0].insertAdjacentHTML('afterend', `<${t} class="tk">${a}</${t}><${t} class="tk">${b}</${t}>`);
+  testata.cells[0].textContent = 'Contro'; media.cells[0].textContent = 'Media';
+  metti(testata, 'Tackle tentati', 'Tackle vinti', 'th');
+  metti(media, ...(x.n ? [z(x.t / x.n), z(x.v / x.n)] : ['–', '–'])); metti(tutto, ...(x.n ? [x.t, x.v] : ['–', '–']));
+  gare.forEach((q, i) => metti(q, ...(g.tk[i] ? [g.tk[i][1], g.tk[i][0]] : g.tk[i] === null ? ['–', '–'] : ['n.d.', 'n.d.'])));
+  s.querySelector('.casa-g tbody')?.insertAdjacentHTML('afterbegin', [['tentati', 1], ['vinti', 0]].map(([t, n]) => `<tr><td>Tackle ${t}</td>${[true, false].map(k => `<td${lati[sel.l] === k ? ' class="qui"' : ''}>${z(mediaCasa(g.tk.filter((y, i) => y && A[sel.l].avversari[i].casa === k), y => y[n]))}</td>`).join('')}</tr>`).join(''));
+  s.insertAdjacentHTML('beforeend', '<p class="tenue nota-tk">I "contrasti" delle giocate SNAI sono i tackle tentati: gli interventi per togliere il pallone, anche quando non riescono. A terra e Aerei sono tutti i duelli, vinti e fatti, anche dribbling e palle contese.</p>');
 }
 const disegnaSenzaTackle = disegna; disegna = () => { disegnaSenzaTackle(); tackle() };
-const confrontoSenzaTackle = confronto; confronto = () => { confrontoSenzaTackle(); const [a, b] = scelti(); if (!$('confronto').hidden && a && b) mettiRiga($('confronto').querySelector('.det'), a.g, b.g) };
+const confrontoSenzaTackle = confronto; confronto = () => {
+  confrontoSenzaTackle(); const box = $('confronto'), [a, b] = scelti(); if (box.hidden || !a || !b) return;
+  for (const x of box.querySelectorAll('.num span')) if (/^Contrasti a terra/.test(x.textContent)) x.textContent = 'Tackle tentati, media';
+  mettiRighe(box.querySelector('.det'), a.g, b.g);
+};
 // ==== Formazioni ufficiali: "Formazione confermata" al posto di Correggi formazione (richiesta di Andre) ====
 const confermata = () => !!A && LL.every(l => A[l].fonte === 'ufficiale');
 const caricaSenzaConferma = carica;
